@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>おさいふブレーキ</title>
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--text:#1d1d1f;--sub:#6b6b70;--line:#e4e2dd;--accent:#d9642b;--danger:#d93a3a;--chip:#efede8;--shadow:0 1px 2px rgba(0,0,0,.06)}
-@media (prefers-color-scheme:dark){:root{--bg:#16171a;--card:#212226;--text:#f2f2f3;--sub:#9b9ca3;--line:#33343a;--accent:#f08a4b;--danger:#ff6b6b;--chip:#2c2d32;--shadow:none}}
+:root{--bg:#f6f5f2;--card:#fff;--text:#1d1d1f;--sub:#6b6b70;--line:#e4e2dd;--accent:#d9642b;--danger:#d93a3a;--chip:#efede8;--good:#2f9e5b;--shadow:0 1px 2px rgba(0,0,0,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#16171a;--card:#212226;--text:#f2f2f3;--sub:#9b9ca3;--line:#33343a;--accent:#f08a4b;--danger:#ff6b6b;--chip:#2c2d32;--good:#4cc27e;--shadow:none}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;font-size:15px}
 body{padding-top:env(safe-area-inset-top)}
@@ -38,7 +38,7 @@ nav.tabs button{flex:1;border:0;background:none;color:var(--sub);font-size:12px;
 nav.tabs button.on{color:var(--accent);font-weight:700}
 .fab{position:fixed;right:18px;bottom:calc(72px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:34px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:21}
 button{font-family:inherit;cursor:pointer}
-.btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;background:var(--chip);color:var(--text);font-weight:600}
+.btn{white-space:nowrap;border:0;border-radius:10px;padding:11px 14px;font-size:15px;background:var(--chip);color:var(--text);font-weight:600}
 .btn.primary{background:var(--accent);color:#fff}
 .btn.danger{background:transparent;color:var(--danger)}
 .btn.block{width:100%}
@@ -76,6 +76,9 @@ label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--sub)}
 .palette button.on{border-color:var(--text)}
 .empty{color:var(--sub);text-align:center;padding:24px 0;font-size:14px}
 .dhead{font-size:13px;color:var(--sub);margin:14px 2px 4px;display:flex;justify-content:space-between}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--sub);margin-left:4px;vertical-align:1px}
+.check{display:flex;align-items:center;gap:8px;margin:6px 2px 2px;font-size:15px}
+.check input{width:20px;height:20px;margin:0}
 .mini{border:0;background:var(--chip);color:var(--text);border-radius:8px;width:32px;height:30px;font-size:14px}
 </style>
 </head>
@@ -125,7 +128,8 @@ function defaultData() {
   };
 }
 function migrate(d) {
-  d.settings = Object.assign({ weekStart: 1, lastExport: null, aiRemindDays: 7 }, d.settings || {});
+  d.settings = Object.assign({ weekStart: 1, lastExport: null, aiRemindDays: 7, specialRule: '今あるものが壊れた・使えなくなったときの買い替えだけ' }, d.settings || {});
+  if (!d.settings.savingsStart) d.settings.savingsStart = ymd(weekStartOf(new Date(), d.settings.weekStart));
   d.categories = d.categories || [];
   d.entries = d.entries || [];
   d.ai = Object.assign({ services: [], purchases: [], checks: [] }, d.ai || {});
@@ -133,7 +137,7 @@ function migrate(d) {
 }
 function load() {
   try { const s = localStorage.getItem(KEY); if (s) return migrate(JSON.parse(s)); } catch (e) {}
-  return defaultData();
+  return migrate(defaultData());
 }
 let D = load();
 function save() {
@@ -149,18 +153,69 @@ const catLabel = id => catById(id)?.name ?? '（削除したカテゴリ）';
 const catColor = id => catById(id)?.color ?? '#999';
 
 /* ---------- periods ---------- */
-function weekStartOf(d) {
+function weekStartOf(d, wsd = D.settings.weekStart) {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  return addDays(x, -((x.getDay() - D.settings.weekStart + 7) % 7));
+  return addDays(x, -((x.getDay() - wsd + 7) % 7));
 }
 function weekRange(d) { const s = weekStartOf(d); return [ymd(s), ymd(addDays(s, 6))]; }
 function monthRange(d) { return [ymd(new Date(d.getFullYear(), d.getMonth(), 1)), ymd(new Date(d.getFullYear(), d.getMonth()+1, 0))]; }
 function sumBy(from, to, excludeId) {
   const m = {};
-  for (const e of D.entries) if (e.date >= from && e.date <= to && e.id !== excludeId) m[e.catId] = (m[e.catId] || 0) + e.amount;
+  for (const e of D.entries) if (!e.special && e.date >= from && e.date <= to && e.id !== excludeId) m[e.catId] = (m[e.catId] || 0) + e.amount;
   return m;
 }
 const daysIn = d => new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+const curWeek = () => ymd(weekStartOf(new Date()));
+
+/* ---------- 積み立て型の予算 ---------- */
+// 毎週 weekly を加算し、使った分を引く。週末に上限を超えた分は「浮いたお金」へ。
+function carryCalc(c, excludeId) {
+  const weekly = +c.weekly || 0, cap = weekly * (+c.capWeeks || 4);
+  const start = weekStartOf(parse(c.carryStart || D.settings.savingsStart));
+  const cur = curWeek();
+  const res = { overflow: {}, endBal: {}, available: 0, used: 0, startAvail: 0, cap, start: ymd(start) };
+  let bal = 0;
+  for (let w = start; ymd(w) <= cur; w = addDays(w, 7)) {
+    const ws = ymd(w), we = ymd(addDays(w, 6));
+    bal += weekly;
+    const startAvail = bal, used = sumBy(ws, we, excludeId)[c.id] || 0;
+    bal -= used;
+    if (ws === cur) { Object.assign(res, { available: bal, used, startAvail }); break; }
+    if (bal > cap) { res.overflow[ws] = bal - cap; bal = cap; }
+    res.endBal[ws] = bal;
+  }
+  return res;
+}
+
+/* ---------- 浮いたお金・連続記録 ---------- */
+function savingsInfo() {
+  const start = weekStartOf(parse(D.settings.savingsStart)), cur = weekStartOf(new Date());
+  const cats = activeCats().filter(c => +c.weekly > 0);
+  const cc = {};
+  cats.forEach(c => { if (c.mode === 'carry') cc[c.id] = carryCalc(c); });
+  const weeks = [];
+  for (let w = start; w < cur; w = addDays(w, 7)) {
+    const ws = ymd(w), we = ymd(addDays(w, 6)), sums = sumBy(ws, we);
+    let saved = 0, ok = true;
+    for (const c of cats) {
+      if (c.since && ws < c.since) continue;
+      const k = cc[c.id];
+      if (k && ws >= k.start) { saved += k.overflow[ws] || 0; if ((k.endBal[ws] ?? 0) < 0) ok = false; }
+      else { const d = c.weekly - (sums[c.id] || 0); saved += d; if (d < 0) ok = false; }
+    }
+    weeks.push({ ws, saved, ok });
+  }
+  let streak = 0;
+  for (let i = weeks.length - 1; i >= 0 && weeks[i].ok; i--) streak++;
+  return { total: weeks.reduce((a, w) => a + w.saved, 0), last: weeks[weeks.length - 1], streak, weeks: weeks.length, okWeeks: weeks.filter(w => w.ok).length };
+}
+const signYen = n => (n < 0 ? '−' : '+') + yen(Math.abs(n));
+function savingsCard() {
+  const s = savingsInfo();
+  return `<div class="card"><div class="row"><span class="sub">浮いたお金の累計（${md(D.settings.savingsStart)}から）</span>${s.streak ? `<span class="sub"><b>${s.streak}週連続</b> 予算内</span>` : ''}</div>
+    <div class="big num" style="color:${s.total < 0 ? 'var(--danger)' : 'var(--good)'}">${s.total < 0 ? '−' : ''}${yen(Math.abs(s.total))}</div>
+    <div class="sub">${s.weeks ? `先週 ${signYen(s.last.saved)} ・ 予算内 ${s.okWeeks}/${s.weeks}週` : '今週が終わると、予算から浮いた分がここに積み上がっていくよ'}</div></div>`;
+}
 
 /* ---------- AI points ---------- */
 function aiIntervals(sid) {
@@ -232,25 +287,38 @@ function viewHome() {
   const daysLeft = Math.round((parse(we) - parse(t)) / 864e5) + 1;
   const dim = daysIn(now), dom = now.getDate();
   const cats = activeCats();
-  const tb = cats.reduce((s, c) => s + (+c.weekly || 0), 0);
-  const tu = cats.reduce((s, c) => s + (wk[c.id] || 0), 0);
-  let h = aiWarn() + backupWarn();
+  const cc = {};
+  cats.forEach(c => { if (c.mode === 'carry' && +c.weekly) cc[c.id] = carryCalc(c); });
+  let avail = 0;
+  for (const c of cats) if (+c.weekly) avail += cc[c.id] ? cc[c.id].available : c.weekly - (wk[c.id] || 0);
+  const usedWeek = Object.values(wk).reduce((a, b) => a + b, 0);
+  let h = aiWarn() + backupWarn() + savingsCard();
   h += `<div class="card"><div class="row"><span class="sub">今週 ${md(ws)}〜${md(we)}</span><span class="sub">あと${daysLeft}日</span></div>
     <div class="sub" style="margin-top:8px">今週あと使えるお金（合計）</div>
-    <div class="big num ${tb - tu < 0 ? 'neg' : ''}">${tb - tu < 0 ? '超過 ' + yen(tu - tb) : yen(tb - tu)}</div>
-    <div class="sub">使った ${yen(tu)} / 予算 ${yen(tb)}</div>
+    <div class="big num ${avail < 0 ? 'neg' : ''}">${avail < 0 ? '超過 ' + yen(-avail) : yen(avail)}</div>
+    <div class="sub">今週使った ${yen(usedWeek)}</div>
     ${D.entries.length ? '' : '<div class="sub" style="margin-top:8px">右下の ＋ から記録してね</div>'}</div>`;
   for (const c of cats) {
-    const used = wk[c.id] || 0, b = +c.weekly || 0, rem = b - used;
-    const pct = b ? Math.min(100, used / b * 100) : 0;
+    const used = wk[c.id] || 0, b = +c.weekly || 0, k = cc[c.id];
     const mUsed = mo[c.id] || 0, mTarget = b * dim / 7, fc = mUsed / dom * dim;
+    let head, body;
+    if (!b) {
+      head = `<span class="remain num">${yen(used)}</span>`;
+      body = `<div class="sub" style="margin-top:6px">予算なし（今週の合計）</div>`;
+    } else if (k) {
+      const a = k.available, pct = k.startAvail > 0 ? Math.min(100, used / k.startAvail * 100) : 100;
+      head = `<span class="remain num ${a < 0 ? 'neg' : ''}">${a < 0 ? 'マイナス ' + yen(-a) : '使える ' + yen(a)}</span>`;
+      body = `<div class="bar"><i style="width:${pct}%;background:${a < 0 ? 'var(--danger)' : c.color}"></i></div>
+      <div class="row sub"><span>今週使った ${yen(used)}</span><span>毎週 +${yen(b)} ・ 上限 ${yen(k.cap)}</span></div>`;
+    } else {
+      const rem = b - used, pct = Math.min(100, used / b * 100);
+      head = `<span class="remain num ${rem < 0 ? 'neg' : ''}">${rem < 0 ? '超過 ' + yen(-rem) : '残り ' + yen(rem)}</span>`;
+      body = `<div class="bar"><i style="width:${pct}%;background:${rem < 0 ? 'var(--danger)' : c.color}"></i></div>
+      <div class="row sub"><span>使った ${yen(used)} / 予算 ${yen(b)}</span><span>${rem > 0 ? '1日あたり ' + yen(rem / daysLeft) : ''}</span></div>`;
+    }
     h += `<div class="card"><div class="row">
-        <span class="cat-name"><span class="dot" style="background:${c.color}"></span><span class="ell">${esc(c.name)}</span></span>
-        ${b ? `<span class="remain num ${rem < 0 ? 'neg' : ''}">${rem < 0 ? '超過 ' + yen(-rem) : '残り ' + yen(rem)}</span>` : `<span class="remain num">${yen(used)}</span>`}
-      </div>
-      ${b ? `<div class="bar"><i style="width:${pct}%;background:${rem < 0 ? 'var(--danger)' : c.color}"></i></div>
-      <div class="row sub"><span>使った ${yen(used)} / 予算 ${yen(b)}</span><span>${rem > 0 ? '1日あたり ' + yen(rem / daysLeft) : ''}</span></div>`
-        : `<div class="sub" style="margin-top:6px">予算なし（今週の合計）</div>`}
+        <span class="cat-name"><span class="dot" style="background:${c.color}"></span><span class="ell">${esc(c.name)}</span>${k ? '<span class="tag">積み立て</span>' : ''}</span>${head}
+      </div>${body}
       <div class="sub" style="margin-top:4px">今月の着地予想 <b class="num ${b && fc > mTarget ? 'neg' : ''}">${yen(fc)}</b>${b ? `（目安 ${yen(mTarget)}）` : ''}</div>
     </div>`;
   }
@@ -289,7 +357,7 @@ function viewHistory() {
     }
     body += `<div class="li" data-act="editEntry" data-id="${e.id}">
       <span class="dot" style="background:${catColor(e.catId)}"></span>
-      <div class="grow"><div class="ell">${esc(catLabel(e.catId))}${e.memo ? ` <span class="sub">${esc(e.memo)}</span>` : ''}</div>
+      <div class="grow"><div class="ell">${esc(catLabel(e.catId))}${e.special ? '<span class="tag">特別</span>' : ''}${e.memo ? ` <span class="sub">${esc(e.memo)}</span>` : ''}</div>
       <div class="sub">${e.time || ''}</div></div>
       <b class="num">${yen(e.amount)}</b></div>`;
   }
@@ -326,6 +394,13 @@ function viewStats() {
       <div class="sub">${total ? Math.round(v / total * 100) : 0}%${b ? ` ・予算の${Math.round(v / b * 100)}%` : ''}</div></div>`;
   }
   h += `</div>`;
+  const sp = D.entries.filter(e => e.special && e.date >= from && e.date <= to).sort((a, b) => b.date.localeCompare(a.date));
+  if (sp.length) {
+    h += `<h2>特別出費（予算の外）</h2><div class="card" style="padding:4px 14px">
+      ${sp.map(e => `<div class="li" data-act="editEntry" data-id="${e.id}"><span class="dot" style="background:${catColor(e.catId)}"></span>
+        <div class="grow"><div class="ell">${esc(e.memo || catLabel(e.catId))}</div><div class="sub">${md(e.date)} ・ ${esc(catLabel(e.catId))}</div></div><b class="num">${yen(e.amount)}</b></div>`).join('')}
+      <div class="li"><div class="grow sub">合計</div><b class="num">${yen(sp.reduce((a, e) => a + e.amount, 0))}</b></div></div>`;
+  }
   return h;
 }
 function viewTrend() {
@@ -362,7 +437,7 @@ function viewSettings() {
     <h2>カテゴリと週の予算</h2><div class="card" style="padding:4px 14px">`;
   act.forEach((c, i) => {
     h += `<div class="li"><span class="dot" style="background:${c.color}"></span>
-      <div class="grow" data-act="editCat" data-id="${c.id}"><div class="ell">${esc(c.name)}</div><div class="sub num">${+c.weekly ? '週 ' + yen(c.weekly) : '予算なし'}</div></div>
+      <div class="grow" data-act="editCat" data-id="${c.id}"><div class="ell">${esc(c.name)}</div><div class="sub num">${+c.weekly ? (c.mode === 'carry' ? `積み立て 週 +${yen(c.weekly)}・上限${c.capWeeks || 4}週分` : '毎週リセット 週 ' + yen(c.weekly)) : '予算なし'}</div></div>
       <button class="mini" data-act="catMove" data-id="${c.id}" data-d="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
       <button class="mini" data-act="catMove" data-id="${c.id}" data-d="1" ${i === act.length - 1 ? 'disabled' : ''}>↓</button>
       <button class="btn sm" data-act="editCat" data-id="${c.id}">編集</button></div>`;
@@ -373,6 +448,10 @@ function viewSettings() {
     h += `<h2>非表示のカテゴリ</h2><div class="card" style="padding:4px 14px">${arc.map(c => `<div class="li"><span class="dot" style="background:${c.color}"></span><div class="grow sub">${esc(c.name)}</div><button class="btn sm" data-act="catRestore" data-id="${c.id}">戻す</button></div>`).join('')}</div>
       <div class="sub" style="margin:4px 2px">記録が残っているカテゴリは、削除すると非表示になるよ（集計には残る）。</div>`;
   }
+  h += `<h2>特別出費にしていい条件</h2><div class="card"><input data-change="specialRule" value="${esc(D.settings.specialRule)}" maxlength="60">
+    <div class="sub" style="margin-top:8px">入力画面の「特別出費」の横に表示するよ。自分への歯止め用。</div></div>
+    <h2>浮いたお金</h2><div class="card"><div class="sub">${md(D.settings.savingsStart)}の週から集計してるよ。予算を超えた週はそのぶん減る。</div>
+    <button class="btn block" style="margin-top:10px" data-act="savingsReset">今週から数え直す</button></div>`;
   h += `<h2>AIポイントの残高入力リマインド</h2><div class="card"><select data-change="aiRemindDays">
     ${[[0,'通知しない'],[3,'3日ごと'],[5,'5日ごと'],[7,'7日ごと'],[10,'10日ごと'],[14,'14日ごと']].map(([v, l]) => `<option value="${v}" ${D.settings.aiRemindDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div class="sub" style="margin-top:8px">前回の入力からこの日数がたつと、ホームに表示するよ。</div></div>
@@ -406,12 +485,14 @@ function toast(msg, label, fn) {
 /* ---------- entry sheet ---------- */
 function openEntry(id) {
   const e = id ? D.entries.find(x => x.id === id) : null;
-  entryState = { id: e?.id || null, amount: e ? String(e.amount) : '', catId: e?.catId || null, memo: e?.memo || '', date: e?.date || today() };
+  entryState = { id: e?.id || null, amount: e ? String(e.amount) : '', catId: e?.catId || null, memo: e?.memo || '', date: e?.date || today(), special: !!e?.special };
   const cats = D.categories.filter(c => !c.archived || c.id === entryState.catId);
   openSheet(`<div class="row"><b style="font-size:17px">${e ? '記録を編集' : '記録する'}</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
     <div class="amount num" id="e-amount"></div>
     <div class="chips" id="e-chips">${cats.map(c => `<button class="chip" data-act="eCat" data-id="${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join('')}</div>
     <div class="preview" id="e-preview"></div>
+    <label class="check"><input type="checkbox" id="e-special" ${entryState.special ? 'checked' : ''}>特別出費（予算に含めない）</label>
+    <div class="sub" style="margin:0 2px 4px 30px">${esc(D.settings.specialRule)}</div>
     <div class="keypad">${['7','8','9','4','5','6','1','2','3','00','0','⌫'].map(k => `<button data-act="key" data-k="${k}">${k}</button>`).join('')}</div>
     <div class="row"><input id="e-memo" placeholder="メモ（任意）" value="${esc(entryState.memo)}" style="flex:2"><input id="e-date" type="date" value="${entryState.date}" style="flex:1.4"></div>
     <div class="row" style="margin-top:12px">${e ? `<button class="btn danger" data-act="eDelete">削除</button>` : ''}<button class="btn primary block" id="e-save" data-act="eSave">${e ? '更新する' : '記録する'}</button></div>`);
@@ -423,7 +504,12 @@ function updateEntryUI() {
   document.querySelectorAll('#e-chips .chip').forEach(b => b.classList.toggle('on', b.dataset.id === s.catId));
   const c = catById(s.catId);
   let p = '<span class="sub">カテゴリを選んでね</span>';
-  if (c && +c.weekly) {
+  if (s.special) p = '特別出費：週の予算・着地予想・浮いたお金には含めないよ';
+  else if (c && +c.weekly && c.mode === 'carry') {
+    const a = carryCalc(c, s.id).available, after = a - amt;
+    const f = v => v < 0 ? '<span class="neg">マイナス ' + yen(-v) + '</span>' : yen(v);
+    p = `${esc(c.name)}：使える ${f(a)} → 記録後 <b>${f(after)}</b>`;
+  } else if (c && +c.weekly) {
     const [ws, we] = weekRange(parse(s.date));
     const rem = c.weekly - (sumBy(ws, we, s.id)[c.id] || 0), after = rem - amt;
     p = `${esc(c.name)}：残り ${rem < 0 ? '<span class="neg">超過 ' + yen(-rem) + '</span>' : yen(rem)} → 記録後 <b class="${after < 0 ? 'neg' : ''}">${after < 0 ? '超過 ' + yen(-after) : yen(after)}</b>`;
@@ -436,10 +522,17 @@ function updateEntryUI() {
 function openCat(id) {
   const c = id ? catById(id) : null;
   const usedColors = D.categories.map(x => x.color);
-  catEdit = { id: c?.id || null, color: c?.color || PALETTE.find(p => !usedColors.includes(p)) || PALETTE[0] };
+  catEdit = { id: c?.id || null, color: c?.color || PALETTE.find(p => !usedColors.includes(p)) || PALETTE[0], mode: c?.mode || 'reset' };
+  const capW = +c?.capWeeks || 4;
   openSheet(`<div class="row"><b style="font-size:17px">${c ? 'カテゴリを編集' : 'カテゴリを追加'}</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
     <label class="f">名前</label><input id="c-name" value="${esc(c?.name || '')}" maxlength="20">
     <label class="f">週の予算（円・0なら予算なし）</label><input id="c-weekly" inputmode="numeric" value="${c ? (+c.weekly || 0) : ''}" placeholder="3000">
+    <label class="f">予算の種類</label>
+    <div class="seg" id="c-mode" style="margin-bottom:0"><button data-act="catMode" data-m="reset" class="${catEdit.mode === 'reset' ? 'on' : ''}">毎週リセット</button><button data-act="catMode" data-m="carry" class="${catEdit.mode === 'carry' ? 'on' : ''}">積み立て</button></div>
+    <div id="c-carry" style="display:${catEdit.mode === 'carry' ? '' : 'none'}">
+      <label class="f">使える額の上限</label><select id="c-cap">${[1,2,3,4,6,8].map(n => `<option value="${n}" ${n === capW ? 'selected' : ''}>${n}週分まで</option>`).join('')}</select>
+      <div class="sub" style="margin-top:6px">毎週、予算額が「使える額」に足されていくよ。使わなかった分は持ち越し、上限を超えた分は「浮いたお金」に回る。使いすぎたらマイナスのまま持ち越し。</div></div>
+    <div id="c-reset-note" class="sub" style="margin-top:6px;display:${catEdit.mode === 'reset' ? '' : 'none'}">週の初めに残りが予算額に戻るよ。</div>
     <label class="f">色</label><div class="palette">${PALETTE.map(p => `<button data-act="catColor" data-c="${p}" style="background:${p}" class="${p === catEdit.color ? 'on' : ''}"></button>`).join('')}</div>
     <div class="row" style="margin-top:18px">${c ? `<button class="btn danger" data-act="catDelete">削除</button>` : ''}<button class="btn primary block" data-act="catSave">保存</button></div>`);
 }
@@ -531,12 +624,14 @@ const ACT = {
     if (s.id) {
       const e = D.entries.find(x => x.id === s.id);
       Object.assign(e, { amount, catId: s.catId, memo: s.memo, date: s.date });
+      if (s.special) e.special = true; else delete e.special;
       if (e.purchaseId) { const p = D.ai.purchases.find(x => x.id === e.purchaseId); if (p) p.yen = amount; }
       save(); closeSheet(); render(); toast('更新したよ');
     } else {
       const now = new Date();
       const e = { id: uid(), amount, catId: s.catId, memo: s.memo, date: s.date,
         time: s.date === today() ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : null, createdAt: now.toISOString() };
+      if (s.special) e.special = true;
       D.entries.push(e); save(); closeSheet(); render();
       toast(`${catLabel(e.catId)} ${yen(amount)} を記録`, '取り消す', () => { D.entries = D.entries.filter(x => x.id !== e.id); save(); render(); });
     }
@@ -560,8 +655,12 @@ const ACT = {
   catSave: () => {
     const name = $('#c-name').value.trim(), weekly = int($('#c-weekly').value);
     if (!name) { alert('名前を入れてね'); return; }
-    if (catEdit.id) Object.assign(catById(catEdit.id), { name, weekly, color: catEdit.color });
-    else D.categories.push({ id: uid(), name, weekly, color: catEdit.color });
+    const mode = catEdit.mode, capWeeks = int($('#c-cap').value) || 4;
+    let c = catEdit.id ? catById(catEdit.id) : null;
+    if (!c) { c = { id: uid(), since: curWeek() }; D.categories.push(c); }
+    if (mode === 'carry' && c.mode !== 'carry') c.carryStart = curWeek();
+    if (mode !== 'carry') delete c.carryStart;
+    Object.assign(c, { name, weekly, color: catEdit.color, mode, capWeeks });
     save(); closeSheet(); render();
   },
   catDelete: () => {
@@ -569,6 +668,16 @@ const ACT = {
     if (n) { if (!confirm(`「${c.name}」には記録が${n}件あるので、非表示にするよ（集計には残る）。いい？`)) return; c.archived = true; }
     else { if (!confirm(`「${c.name}」を削除する？`)) return; D.categories = D.categories.filter(x => x.id !== c.id); }
     save(); closeSheet(); render();
+  },
+  catMode: d => {
+    catEdit.mode = d.m;
+    document.querySelectorAll('#c-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === d.m));
+    $('#c-carry').style.display = d.m === 'carry' ? '' : 'none';
+    $('#c-reset-note').style.display = d.m === 'reset' ? '' : 'none';
+  },
+  savingsReset: () => {
+    if (!confirm('浮いたお金と連続記録を、今週から数え直す？')) return;
+    D.settings.savingsStart = curWeek(); save(); render(); toast('今週から数え直すよ');
   },
   catRestore: d => { delete catById(d.id).archived; save(); render(); },
   catMove: d => {
@@ -583,7 +692,7 @@ const ACT = {
   wipe: () => {
     if (!confirm('すべての記録と設定を消すよ。元に戻せないけどいい？')) return;
     if (!confirm('本当に消す？（先にバックアップを書き出すのがおすすめ）')) return;
-    D = defaultData(); save(); render(); toast('初期状態に戻したよ');
+    D = migrate(defaultData()); save(); render(); toast('初期状態に戻したよ');
   },
   aiAdd: () => aiServiceSheet(null),
   aiRename: d => aiServiceSheet(d.id),
@@ -644,6 +753,7 @@ const ACT = {
 const CHG = {
   histCat: v => { histCat = v; render(); },
   statTrendCat: v => { statTrendCat = v; render(); },
+  specialRule: v => { D.settings.specialRule = v.trim() || '今あるものが壊れた・使えなくなったときの買い替えだけ'; save(); },
   aiRemindDays: v => { D.settings.aiRemindDays = +v; save(); render(); },
   weekStart: v => { D.settings.weekStart = +v; save(); render(); toast('週の始まりを変更したよ'); }
 };
@@ -656,6 +766,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const t = e.target.closest('[data-change]'); if (t) CHG[t.dataset.change]?.(t.value, t); });
 document.addEventListener('input', e => {
   if (e.target.id === 'e-memo') entryState.memo = e.target.value;
+  if (e.target.id === 'e-special') { entryState.special = e.target.checked; updateEntryUI(); }
   if (e.target.id === 'e-date') { entryState.date = e.target.value || today(); updateEntryUI(); }
   if (e.target.id === 'k-bal') {
     const prev = e.target.dataset.prev, v = e.target.value.trim();
