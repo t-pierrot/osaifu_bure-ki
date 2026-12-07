@@ -316,8 +316,8 @@ function viewHome() {
       body = `<div class="bar"><i style="width:${pct}%;background:${rem < 0 ? 'var(--danger)' : c.color}"></i></div>
       <div class="row sub"><span>使った ${yen(used)} / 予算 ${yen(b)}</span><span>${rem > 0 ? '1日あたり ' + yen(rem / daysLeft) : ''}</span></div>`;
     }
-    h += `<div class="card"><div class="row">
-        <span class="cat-name"><span class="dot" style="background:${c.color}"></span><span class="ell">${esc(c.name)}</span>${k ? '<span class="tag">積み立て</span>' : ''}</span>${head}
+    h += `<div class="card" data-act="catHistory" data-id="${c.id}" style="cursor:pointer"><div class="row">
+        <span class="cat-name"><span class="dot" style="background:${c.color}"></span><span class="ell">${esc(c.name)}</span>${k ? '<span class="tag">積み立て</span>' : ''}<span class="sub" style="font-weight:400">›</span></span>${head}
       </div>${body}
       <div class="sub" style="margin-top:4px">今月の着地予想 <b class="num ${b && fc > mTarget ? 'neg' : ''}">${yen(fc)}</b>${b ? `（目安 ${yen(mTarget)}）` : ''}</div>
     </div>`;
@@ -643,6 +643,7 @@ const ACT = {
     if (e.purchaseId) D.ai.purchases = D.ai.purchases.filter(p => p.id !== e.purchaseId);
     save(); closeSheet(); render(); toast('削除したよ');
   },
+  catHistory: d => { histCat = d.id; histMonth = new Date(); histMonth.setDate(1); tab = 'history'; render(); window.scrollTo(0, 0); },
   histMove: d => { histMonth.setMonth(histMonth.getMonth() + +d.d); render(); },
   statMode: d => { statMode = d.m; statRef = new Date(); render(); },
   statMove: d => {
