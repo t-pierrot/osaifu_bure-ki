@@ -99,7 +99,6 @@ label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--sub)}
 const KEY = 'osaifu-brake-v1';
 const PALETTE = ['#e8833a','#3a8ee8','#4caf50','#9c6ade','#e05a7a','#2bb3a3','#c9a227','#8a8f98'];
 const WD = '日月火水木金土';
-const BANDS = [['深夜 0-6時',0,6],['朝 6-12時',6,12],['昼 12-18時',12,18],['夜 18-24時',18,24]];
 
 /* ---------- util ---------- */
 const $ = s => document.querySelector(s);
@@ -191,7 +190,7 @@ function ptYen(sid, pt) { const r = aiRate(sid); return r == null ? '' : `≈${y
 let tab = 'home';
 let histMonth = new Date(); histMonth.setDate(1);
 let histCat = '';
-let statMode = 'week', statRef = new Date(), statTimeCat = '', statTrendCat = '';
+let statMode = 'week', statRef = new Date(), statTrendCat = '';
 let entryState = null, catEdit = null;
 
 /* ---------- render ---------- */
@@ -311,19 +310,6 @@ function viewStats() {
       <div class="sub">${total ? Math.round(v / total * 100) : 0}%${b ? ` ・予算の${Math.round(v / b * 100)}%` : ''}</div></div>`;
   }
   h += `</div>`;
-  // time of day
-  const ents = D.entries.filter(e => e.date >= from && e.date <= to && (!statTimeCat || e.catId === statTimeCat));
-  const withT = ents.filter(e => e.time);
-  const bs = BANDS.map(([n, a, b]) => {
-    const xs = withT.filter(e => { const hr = +e.time.slice(0, 2); return hr >= a && hr < b; });
-    return { n, sum: xs.reduce((s, e) => s + e.amount, 0), cnt: xs.length };
-  });
-  const bm = Math.max(1, ...bs.map(b => b.sum));
-  h += `<h2>時間帯別</h2><div class="card"><select data-change="statTimeCat" style="margin-bottom:10px"><option value="">すべてのカテゴリ</option>
-    ${ids.map(id => `<option value="${id}" ${statTimeCat === id ? 'selected' : ''}>${esc(catLabel(id))}</option>`).join('')}</select>
-    ${bs.map(b => `<div style="margin:6px 0 10px"><div class="row"><span>${b.n}</span><span class="num">${yen(b.sum)} <span class="sub">${b.cnt}件</span></span></div>
-      <div class="bar"><i style="width:${b.sum / bm * 100}%;background:var(--accent)"></i></div></div>`).join('')}
-    ${ents.length - withT.length ? `<div class="sub">時刻なし ${ents.length - withT.length}件（日付を変えて記録したもの）</div>` : ''}</div>`;
   return h;
 }
 function viewTrend() {
@@ -638,7 +624,6 @@ const ACT = {
 };
 const CHG = {
   histCat: v => { histCat = v; render(); },
-  statTimeCat: v => { statTimeCat = v; render(); },
   statTrendCat: v => { statTrendCat = v; render(); },
   weekStart: v => { D.settings.weekStart = +v; save(); render(); toast('週の始まりを変更したよ'); }
 };
