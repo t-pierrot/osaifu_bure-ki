@@ -634,7 +634,11 @@ $('#import-file').addEventListener('change', async ev => {
 
 /* ---------- actions ---------- */
 const ACT = {
-  tab: d => { tab = d.tab; closeSheet(); render(); window.scrollTo(0, 0); },
+  tab: d => {
+    tab = d.tab;
+    if (tab === 'history') { histCat = ''; histMonth = new Date(); histMonth.setDate(1); }
+    closeSheet(); render(); window.scrollTo(0, 0);
+  },
   closeSheet,
   newEntry: () => openEntry(null),
   editEntry: d => openEntry(d.id),
