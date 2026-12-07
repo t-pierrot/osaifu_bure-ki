@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="おさいふ">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>おさいふブレーキ</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--text:#1d1d1f;--sub:#6b6b70;--line:#e4e2dd;--accent:#d9642b;--danger:#d93a3a;--chip:#efede8;--shadow:0 1px 2px rgba(0,0,0,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#16171a;--card:#212226;--text:#f2f2f3;--sub:#9b9ca3;--line:#33343a;--accent:#f08a4b;--danger:#ff6b6b;--chip:#2c2d32;--shadow:none}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;font-size:15px}
+body{padding-top:env(safe-area-inset-top)}
+main{max-width:560px;margin:0 auto;padding:12px 14px calc(150px + env(safe-area-inset-bottom))}
+h1{font-size:20px;margin:8px 2px 12px}
+h2{font-size:15px;margin:18px 2px 8px;color:var(--sub)}
+a{color:var(--accent)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
+.big{font-size:30px;font-weight:700}
+.sub{color:var(--sub);font-size:13px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bar{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin:8px 0 6px}
+.bar>i{display:block;height:100%;border-radius:4px}
+.neg{color:var(--danger)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.cat-name{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}
+.remain{font-size:19px;font-weight:700;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav.tabs button{flex:1;border:0;background:none;color:var(--sub);font-size:12px;padding:12px 0 10px}
+nav.tabs button.on{color:var(--accent);font-weight:700}
+.fab{position:fixed;right:18px;bottom:calc(72px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:34px;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:21}
+button{font-family:inherit;cursor:pointer}
+.btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;background:var(--chip);color:var(--text);font-weight:600}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.danger{background:transparent;color:var(--danger)}
+.btn.block{width:100%}
+.btn.sm{padding:7px 10px;font-size:13px}
+.btn:disabled{opacity:.45}
+input,select{font-family:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;min-width:0}
+label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--sub)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:none}
+.overlay.show{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;z-index:41;padding:14px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s;max-width:560px;margin:0 auto}
+.sheet.show{transform:none;visibility:visible;transition:transform .2s ease}
+.amount{font-size:40px;font-weight:700;text-align:right;padding:6px 4px}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.keypad button{height:52px;border:0;border-radius:12px;background:var(--card);color:var(--text);font-size:22px;font-weight:600;box-shadow:var(--shadow)}
+.keypad button:active{background:var(--chip)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{border:2px solid transparent;background:var(--card);border-radius:20px;padding:8px 14px;font-size:15px;display:flex;align-items:center;gap:6px;color:var(--text);box-shadow:var(--shadow)}
+.chip.on{border-color:var(--accent);font-weight:700}
+.preview{font-size:14px;min-height:20px;margin:2px 2px 6px}
+.toast{position:fixed;left:50%;bottom:calc(146px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#333;color:#fff;padding:10px 14px;border-radius:12px;z-index:60;display:none;gap:14px;align-items:center;font-size:14px;max-width:90vw}
+.toast button{background:none;border:0;color:#ffb27d;font-weight:700;font-size:14px;white-space:nowrap}
+.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:0}
+.grow{flex:1;min-width:0}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:none;padding:8px;border-radius:8px;font-size:14px;color:var(--text)}
+.seg button.on{background:var(--card);font-weight:700;box-shadow:var(--shadow)}
+.pnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+.pnav button{border:0;background:var(--card);border-radius:10px;width:44px;height:36px;font-size:18px;color:var(--text);box-shadow:var(--shadow)}
+.warn{background:#fff3e6;color:#8a4a12;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:10px}
+@media (prefers-color-scheme:dark){.warn{background:#3a2a1c;color:#ffcf9e}}
+.palette{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.palette button{width:34px;height:34px;border-radius:50%;border:3px solid transparent}
+.palette button.on{border-color:var(--text)}
+.empty{color:var(--sub);text-align:center;padding:24px 0;font-size:14px}
+.dhead{font-size:13px;color:var(--sub);margin:14px 2px 4px;display:flex;justify-content:space-between}
+.mini{border:0;background:var(--chip);color:var(--text);border-radius:8px;width:32px;height:30px;font-size:14px}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<button class="fab" id="fab" data-act="newEntry" aria-label="記録する">＋</button>
+<nav class="tabs">
+  <button data-act="tab" data-tab="home">ホーム</button>
+  <button data-act="tab" data-tab="history">履歴</button>
+  <button data-act="tab" data-tab="stats">集計</button>
+  <button data-act="tab" data-tab="ai">AIポイント</button>
+  <button data-act="tab" data-tab="settings">設定</button>
+</nav>
+<div class="overlay" id="overlay" data-act="closeSheet"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="import-file" accept="application/json,.json" style="display:none">
+
+<script>
+'use strict';
+const KEY = 'osaifu-brake-v1';
+const PALETTE = ['#e8833a','#3a8ee8','#4caf50','#9c6ade','#e05a7a','#2bb3a3','#c9a227','#8a8f98'];
+const WD = '日月火水木金土';
+const BANDS = [['深夜 0-6時',0,6],['朝 6-12時',6,12],['昼 12-18時',12,18],['夜 18-24時',18,24]];
+
+/* ---------- util ---------- */
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const yen = n => '¥' + Math.round(n).toLocaleString('ja-JP');
+const md = s => { const d = parse(s); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`; };
+const today = () => ymd(new Date());
+const int = v => { const n = parseInt(String(v).replace(/[^\d]/g, ''), 10); return isNaN(n) ? 0 : n; };
+
+/* ---------- data ---------- */
+function defaultData() {
+  const mk = (name, weekly, i) => ({ id: uid() + i, name, weekly, color: PALETTE[i] });
+  return {
+    version: 1,
+    settings: { weekStart: 1, lastExport: null },
+    categories: [mk('外食',3000,0), mk('趣味',3000,1), mk('買い物',3000,2), mk('AI生成',2000,3), mk('コンテンツ',1500,4), mk('その他',2000,7)],
+    entries: [],
+    ai: { services: [], purchases: [], checks: [] }
+  };
+}
+function migrate(d) {
+  d.settings = Object.assign({ weekStart: 1, lastExport: null }, d.settings || {});
+  d.categories = d.categories || [];
+  d.entries = d.entries || [];
+  d.ai = Object.assign({ services: [], purchases: [], checks: [] }, d.ai || {});
+  return d;
+}
+function load() {
+  try { const s = localStorage.getItem(KEY); if (s) return migrate(JSON.parse(s)); } catch (e) {}
+  return defaultData();
+}
+let D = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(D)); }
+  catch (e) { toast('保存に失敗しました'); }
+}
+let persisted = null;
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(p => { persisted = p; }).catch(() => {});
+
+const catById = id => D.categories.find(c => c.id === id);
+const activeCats = () => D.categories.filter(c => !c.archived);
+const catLabel = id => catById(id)?.name ?? '（削除したカテゴリ）';
+const catColor = id => catById(id)?.color ?? '#999';
+
+/* ---------- periods ---------- */
+function weekStartOf(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return addDays(x, -((x.getDay() - D.settings.weekStart + 7) % 7));
+}
+function weekRange(d) { const s = weekStartOf(d); return [ymd(s), ymd(addDays(s, 6))]; }
+function monthRange(d) { return [ymd(new Date(d.getFullYear(), d.getMonth(), 1)), ymd(new Date(d.getFullYear(), d.getMonth()+1, 0))]; }
+function sumBy(from, to, excludeId) {
+  const m = {};
+  for (const e of D.entries) if (e.date >= from && e.date <= to && e.id !== excludeId) m[e.catId] = (m[e.catId] || 0) + e.amount;
+  return m;
+}
+const daysIn = d => new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+
+/* ---------- AI points ---------- */
+function aiIntervals(sid) {
+  const checks = D.ai.checks.filter(c => c.serviceId === sid).sort((a, b) => a.ts.localeCompare(b.ts));
+  const pur = D.ai.purchases.filter(p => p.serviceId === sid);
+  const out = [];
+  for (let i = 1; i < checks.length; i++) {
+    const a = checks[i-1], b = checks[i];
+    const bought = pur.filter(p => p.ts > a.ts && p.ts <= b.ts).reduce((s, p) => s + p.points, 0);
+    out.push({ check: b, used: a.balance + bought - b.balance, bought });
+  }
+  return out;
+}
+function aiRate(sid) {
+  const p = D.ai.purchases.filter(x => x.serviceId === sid);
+  const pts = p.reduce((s, x) => s + x.points, 0);
+  return pts ? p.reduce((s, x) => s + x.yen, 0) / pts : null;
+}
+function aiUsageIn(sid, from, to) {
+  return aiIntervals(sid).filter(iv => { const d = ymd(new Date(iv.check.ts)); return d >= from && d <= to; })
+    .reduce((s, iv) => s + iv.used, 0);
+}
+const lastCheck = sid => D.ai.checks.filter(c => c.serviceId === sid).sort((a, b) => b.ts.localeCompare(a.ts))[0];
+function ptYen(sid, pt) { const r = aiRate(sid); return r == null ? '' : `≈${yen(pt * r)}`; }
+
+/* ---------- state ---------- */
+let tab = 'home';
+let histMonth = new Date(); histMonth.setDate(1);
+let histCat = '';
+let statMode = 'week', statRef = new Date(), statTimeCat = '', statTrendCat = '';
+let entryState = null, catEdit = null;
+
+/* ---------- render ---------- */
+function render() {
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#fab').style.display = (tab === 'home' || tab === 'history') ? '' : 'none';
+  $('#main').innerHTML = ({ home: viewHome, history: viewHistory, stats: viewStats, ai: viewAI, settings: viewSettings })[tab]();
+}
+
+function backupWarn() {
+  if (!D.entries.length) return '';
+  const last = D.settings.lastExport;
+  if (!last && D.entries.length < 20) return '';
+  const days = last ? Math.floor((Date.now() - new Date(last)) / 864e5) : null;
+  if (last && days < 30) return '';
+  return `<div class="warn">${last ? `最後のバックアップから${days}日たってるよ。` : 'まだバックアップしてないよ。'} <a href="#" data-act="exportData">今すぐ書き出す</a></div>`;
+}
+
+function viewHome() {
+  const now = new Date(), t = today();
+  const [ws, we] = weekRange(now), [ms, me] = monthRange(now);
+  const wk = sumBy(ws, we), mo = sumBy(ms, me);
+  const daysLeft = Math.round((parse(we) - parse(t)) / 864e5) + 1;
+  const dim = daysIn(now), dom = now.getDate();
+  const cats = activeCats();
+  const tb = cats.reduce((s, c) => s + (+c.weekly || 0), 0);
+  const tu = cats.reduce((s, c) => s + (wk[c.id] || 0), 0);
+  let h = backupWarn();
+  h += `<div class="card"><div class="row"><span class="sub">今週 ${md(ws)}〜${md(we)}</span><span class="sub">あと${daysLeft}日</span></div>
+    <div class="sub" style="margin-top:8px">今週あと使えるお金（合計）</div>
+    <div class="big num ${tb - tu < 0 ? 'neg' : ''}">${tb - tu < 0 ? '超過 ' + yen(tu - tb) : yen(tb - tu)}</div>
+    <div class="sub">使った ${yen(tu)} / 予算 ${yen(tb)}</div>
+    ${D.entries.length ? '' : '<div class="sub" style="margin-top:8px">右下の ＋ から記録してね</div>'}</div>`;
+  for (const c of cats) {
+    const used = wk[c.id] || 0, b = +c.weekly || 0, rem = b - used;
+    const pct = b ? Math.min(100, used / b * 100) : 0;
+    const mUsed = mo[c.id] || 0, mTarget = b * dim / 7, fc = mUsed / dom * dim;
+    h += `<div class="card"><div class="row">
+        <span class="cat-name"><span class="dot" style="background:${c.color}"></span><span class="ell">${esc(c.name)}</span></span>
+        ${b ? `<span class="remain num ${rem < 0 ? 'neg' : ''}">${rem < 0 ? '超過 ' + yen(-rem) : '残り ' + yen(rem)}</span>` : `<span class="remain num">${yen(used)}</span>`}
+      </div>
+      ${b ? `<div class="bar"><i style="width:${pct}%;background:${rem < 0 ? 'var(--danger)' : c.color}"></i></div>
+      <div class="row sub"><span>使った ${yen(used)} / 予算 ${yen(b)}</span><span>${rem > 0 ? '1日あたり ' + yen(rem / daysLeft) : ''}</span></div>`
+        : `<div class="sub" style="margin-top:6px">予算なし（今週の合計）</div>`}
+      <div class="sub" style="margin-top:4px">今月の着地予想 <b class="num ${b && fc > mTarget ? 'neg' : ''}">${yen(fc)}</b>${b ? `（目安 ${yen(mTarget)}）` : ''}</div>
+    </div>`;
+  }
+  if (!cats.length) h += `<div class="empty">設定からカテゴリを追加してね</div>`;
+  if (D.ai.services.length) {
+    h += `<div class="card"><div class="row"><b>AIポイント 今週の消費</b><a href="#" data-act="tab" data-tab="ai" class="sub">詳細</a></div>`;
+    for (const s of D.ai.services) {
+      const u = aiUsageIn(s.id, ws, we);
+      h += `<div class="row sub" style="margin-top:6px"><span>${esc(s.name)}</span><span class="num">${u.toLocaleString()} pt ${ptYen(s.id, u)}</span></div>`;
+    }
+    h += `</div>`;
+  }
+  return h;
+}
+
+function viewHistory() {
+  const [ms, me] = monthRange(histMonth);
+  const list = D.entries.filter(e => e.date >= ms && e.date <= me && (!histCat || e.catId === histCat))
+    .sort((a, b) => (b.date + (b.time || '') + b.createdAt).localeCompare(a.date + (a.time || '') + a.createdAt));
+  const total = list.reduce((s, e) => s + e.amount, 0);
+  const used = [...new Set(D.entries.map(e => e.catId))];
+  const opts = [...activeCats().map(c => c.id), ...used.filter(id => !activeCats().some(c => c.id === id))];
+  let h = `<h1>履歴</h1>
+    <div class="pnav"><button data-act="histMove" data-d="-1">‹</button><b>${histMonth.getFullYear()}年${histMonth.getMonth()+1}月</b><button data-act="histMove" data-d="1">›</button></div>
+    <div class="row" style="margin-bottom:8px"><select data-change="histCat" style="flex:1"><option value="">すべてのカテゴリ</option>
+      ${opts.map(id => `<option value="${id}" ${histCat === id ? 'selected' : ''}>${esc(catLabel(id))}</option>`).join('')}</select>
+      <b class="num" style="white-space:nowrap">計 ${yen(total)}</b></div>`;
+  if (!list.length) return h + `<div class="empty">記録がないよ</div>`;
+  let cur = null, body = '';
+  for (const e of list) {
+    if (e.date !== cur) {
+      if (cur) body += `</div>`;
+      cur = e.date;
+      const dt = list.filter(x => x.date === cur).reduce((s, x) => s + x.amount, 0);
+      body += `<div class="dhead"><span>${md(cur)}</span><span class="num">${yen(dt)}</span></div><div class="card" style="padding:4px 14px">`;
+    }
+    body += `<div class="li" data-act="editEntry" data-id="${e.id}">
+      <span class="dot" style="background:${catColor(e.catId)}"></span>
+      <div class="grow"><div class="ell">${esc(catLabel(e.catId))}${e.memo ? ` <span class="sub">${esc(e.memo)}</span>` : ''}</div>
+      <div class="sub">${e.time || ''}</div></div>
+      <b class="num">${yen(e.amount)}</b></div>`;
+  }
+  return h + body + `</div>`;
+}
+
+function statCatIds(sums) {
+  const ids = activeCats().map(c => c.id);
+  for (const id of Object.keys(sums)) if (!ids.includes(id)) ids.push(id);
+  return ids;
+}
+function viewStats() {
+  let h = `<h1>集計</h1><div class="seg">
+    ${[['week','週'],['month','月'],['trend','月ごとの推移']].map(([k, l]) => `<button data-act="statMode" data-m="${k}" class="${statMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (statMode === 'trend') return h + viewTrend();
+  const [from, to] = statMode === 'week' ? weekRange(statRef) : monthRange(statRef);
+  const label = statMode === 'week' ? `${md(from)}〜${md(to)}` : `${statRef.getFullYear()}年${statRef.getMonth()+1}月`;
+  const sums = sumBy(from, to);
+  const ids = statCatIds(sums);
+  const total = Object.values(sums).reduce((s, v) => s + v, 0);
+  const dim = daysIn(statRef);
+  const budgetOf = c => !c ? 0 : statMode === 'week' ? (+c.weekly || 0) : (+c.weekly || 0) * dim / 7;
+  const tb = activeCats().reduce((s, c) => s + budgetOf(c), 0);
+  const maxv = Math.max(1, ...ids.map(id => Math.max(sums[id] || 0, budgetOf(catById(id)))));
+  h += `<div class="pnav"><button data-act="statMove" data-d="-1">‹</button><b>${label}</b><button data-act="statMove" data-d="1">›</button></div>
+    <div class="card"><div class="row"><span class="sub">合計</span><span class="sub">${statMode === 'week' ? '予算' : '目安'} ${yen(tb)}</span></div>
+    <div class="big num ${tb && total > tb ? 'neg' : ''}">${yen(total)}</div></div><div class="card">`;
+  for (const id of ids) {
+    const c = catById(id), v = sums[id] || 0, b = c && !c.archived ? budgetOf(c) : 0;
+    if (!v && (!c || c.archived)) continue;
+    h += `<div style="margin:6px 0 12px"><div class="row"><span class="cat-name"><span class="dot" style="background:${catColor(id)}"></span>${esc(catLabel(id))}</span>
+      <span class="num"><b class="${b && v > b ? 'neg' : ''}">${yen(v)}</b>${b ? ` <span class="sub">/ ${yen(b)}</span>` : ''}</span></div>
+      <div class="bar" style="position:relative"><i style="width:${v / maxv * 100}%;background:${b && v > b ? 'var(--danger)' : catColor(id)}"></i></div>
+      <div class="sub">${total ? Math.round(v / total * 100) : 0}%${b ? ` ・予算の${Math.round(v / b * 100)}%` : ''}</div></div>`;
+  }
+  h += `</div>`;
+  // time of day
+  const ents = D.entries.filter(e => e.date >= from && e.date <= to && (!statTimeCat || e.catId === statTimeCat));
+  const withT = ents.filter(e => e.time);
+  const bs = BANDS.map(([n, a, b]) => {
+    const xs = withT.filter(e => { const hr = +e.time.slice(0, 2); return hr >= a && hr < b; });
+    return { n, sum: xs.reduce((s, e) => s + e.amount, 0), cnt: xs.length };
+  });
+  const bm = Math.max(1, ...bs.map(b => b.sum));
+  h += `<h2>時間帯別</h2><div class="card"><select data-change="statTimeCat" style="margin-bottom:10px"><option value="">すべてのカテゴリ</option>
+    ${ids.map(id => `<option value="${id}" ${statTimeCat === id ? 'selected' : ''}>${esc(catLabel(id))}</option>`).join('')}</select>
+    ${bs.map(b => `<div style="margin:6px 0 10px"><div class="row"><span>${b.n}</span><span class="num">${yen(b.sum)} <span class="sub">${b.cnt}件</span></span></div>
+      <div class="bar"><i style="width:${b.sum / bm * 100}%;background:var(--accent)"></i></div></div>`).join('')}
+    ${ents.length - withT.length ? `<div class="sub">時刻なし ${ents.length - withT.length}件（日付を変えて記録したもの）</div>` : ''}</div>`;
+  return h;
+}
+function viewTrend() {
+  const months = [];
+  for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(d); }
+  const vals = months.map(d => { const [f, t] = monthRange(d); const s = sumBy(f, t); return statTrendCat ? (s[statTrendCat] || 0) : Object.values(s).reduce((a, b) => a + b, 0); });
+  const mx = Math.max(1, ...vals);
+  const ids = statCatIds(sumBy('0000-00-00', '9999-99-99'));
+  return `<div class="card"><select data-change="statTrendCat" style="margin-bottom:10px"><option value="">全体</option>
+    ${ids.map(id => `<option value="${id}" ${statTrendCat === id ? 'selected' : ''}>${esc(catLabel(id))}</option>`).join('')}</select>
+    ${months.map((d, i) => `<div style="margin:6px 0 10px"><div class="row"><span>${d.getFullYear()}/${d.getMonth()+1}</span><b class="num">${yen(vals[i])}</b></div>
+      <div class="bar"><i style="width:${vals[i] / mx * 100}%;background:${statTrendCat ? catColor(statTrendCat) : 'var(--accent)'}"></i></div></div>`).join('')}</div>`;
+}
+
+function viewAI() {
+  const [ws, we] = weekRange(new Date());
+  let h = `<h1>AIポイント</h1><div class="card sub">ポイントを買ったら「購入」、週1回くらい「残高」を入力してね。前回の残高＋買った分−今回の残高 で、その間に使ったポイントを計算するよ。</div>`;
+  for (const s of D.ai.services) {
+    const lc = lastCheck(s.id), u = aiUsageIn(s.id, ws, we), r = aiRate(s.id);
+    h += `<div class="card"><div class="row"><b>${esc(s.name)}</b><a href="#" class="sub" data-act="aiDetail" data-id="${s.id}">履歴・編集</a></div>
+      <div class="row sub" style="margin-top:6px"><span>最新の残高</span><span class="num">${lc ? `${lc.balance.toLocaleString()} pt（${md(ymd(new Date(lc.ts)))}）` : 'まだ入力なし'}</span></div>
+      <div class="row sub"><span>今週の消費</span><span class="num">${u.toLocaleString()} pt ${ptYen(s.id, u)}</span></div>
+      <div class="row sub"><span>平均単価</span><span class="num">${r == null ? '購入記録なし' : `1pt ≈ ¥${r.toFixed(2)}`}</span></div>
+      <div class="row" style="margin-top:10px"><button class="btn block" data-act="aiBuy" data-id="${s.id}">購入</button><button class="btn primary block" data-act="aiCheck" data-id="${s.id}">残高を入力</button></div></div>`;
+  }
+  h += `<button class="btn block" data-act="aiAdd">＋ サービスを追加</button>`;
+  return h;
+}
+
+function viewSettings() {
+  const act = activeCats(), arc = D.categories.filter(c => c.archived);
+  let h = `<h1>設定</h1><h2>週の始まり</h2><div class="card"><select data-change="weekStart">
+    ${[1,0,6].map(i => `<option value="${i}" ${D.settings.weekStart === i ? 'selected' : ''}>${WD[i]}曜日</option>`).join('')}</select></div>
+    <h2>カテゴリと週の予算</h2><div class="card" style="padding:4px 14px">`;
+  act.forEach((c, i) => {
+    h += `<div class="li"><span class="dot" style="background:${c.color}"></span>
+      <div class="grow" data-act="editCat" data-id="${c.id}"><div class="ell">${esc(c.name)}</div><div class="sub num">${+c.weekly ? '週 ' + yen(c.weekly) : '予算なし'}</div></div>
+      <button class="mini" data-act="catMove" data-id="${c.id}" data-d="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button class="mini" data-act="catMove" data-id="${c.id}" data-d="1" ${i === act.length - 1 ? 'disabled' : ''}>↓</button>
+      <button class="btn sm" data-act="editCat" data-id="${c.id}">編集</button></div>`;
+  });
+  if (!act.length) h += `<div class="empty">カテゴリがないよ</div>`;
+  h += `</div><button class="btn block" data-act="editCat">＋ カテゴリを追加</button>`;
+  if (arc.length) {
+    h += `<h2>非表示のカテゴリ</h2><div class="card" style="padding:4px 14px">${arc.map(c => `<div class="li"><span class="dot" style="background:${c.color}"></span><div class="grow sub">${esc(c.name)}</div><button class="btn sm" data-act="catRestore" data-id="${c.id}">戻す</button></div>`).join('')}</div>
+      <div class="sub" style="margin:4px 2px">記録が残っているカテゴリは、削除すると非表示になるよ（集計には残る）。</div>`;
+  }
+  h += `<h2>データ</h2><div class="card">
+    <div class="sub" style="margin-bottom:10px">データはこのiPhoneの中だけに保存されてるよ。機種変更やアプリの削除に備えて、ときどき書き出してね。${D.settings.lastExport ? `<br>最終バックアップ：${md(ymd(new Date(D.settings.lastExport)))}` : ''}</div>
+    <button class="btn primary block" data-act="exportData">書き出す（バックアップ）</button>
+    <button class="btn block" style="margin-top:8px" data-act="importData">読み込む（復元）</button>
+    <button class="btn danger block" style="margin-top:8px" data-act="wipe">すべてのデータを消す</button></div>
+    <div class="sub" style="margin:8px 2px">記録 ${D.entries.length}件${persisted === true ? ' ・ 永続保存: 有効' : ''}</div>`;
+  return h;
+}
+
+/* ---------- sheet & toast ---------- */
+function openSheet(html) {
+  $('#sheet').innerHTML = html;
+  $('#sheet').scrollTop = 0;
+  $('#overlay').classList.add('show');
+  requestAnimationFrame(() => $('#sheet').classList.add('show'));
+}
+function closeSheet() { $('#sheet').classList.remove('show'); $('#overlay').classList.remove('show'); }
+let toastTimer;
+function toast(msg, label, fn) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button id="toast-btn">${esc(label)}</button>` : ''}`;
+  t.style.display = 'flex';
+  if (label) $('#toast-btn').onclick = () => { fn(); t.style.display = 'none'; };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = 'none'; }, label ? 5000 : 2000);
+}
+
+/* ---------- entry sheet ---------- */
+function openEntry(id) {
+  const e = id ? D.entries.find(x => x.id === id) : null;
+  entryState = { id: e?.id || null, amount: e ? String(e.amount) : '', catId: e?.catId || null, memo: e?.memo || '', date: e?.date || today() };
+  const cats = D.categories.filter(c => !c.archived || c.id === entryState.catId);
+  openSheet(`<div class="row"><b style="font-size:17px">${e ? '記録を編集' : '記録する'}</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
+    <div class="amount num" id="e-amount"></div>
+    <div class="chips" id="e-chips">${cats.map(c => `<button class="chip" data-act="eCat" data-id="${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join('')}</div>
+    <div class="preview" id="e-preview"></div>
+    <div class="keypad">${['7','8','9','4','5','6','1','2','3','00','0','⌫'].map(k => `<button data-act="key" data-k="${k}">${k}</button>`).join('')}</div>
+    <div class="row"><input id="e-memo" placeholder="メモ（任意）" value="${esc(entryState.memo)}" style="flex:2"><input id="e-date" type="date" value="${entryState.date}" style="flex:1.4"></div>
+    <div class="row" style="margin-top:12px">${e ? `<button class="btn danger" data-act="eDelete">削除</button>` : ''}<button class="btn primary block" id="e-save" data-act="eSave">${e ? '更新する' : '記録する'}</button></div>`);
+  updateEntryUI();
+}
+function updateEntryUI() {
+  const s = entryState, amt = int(s.amount);
+  $('#e-amount').textContent = yen(amt);
+  document.querySelectorAll('#e-chips .chip').forEach(b => b.classList.toggle('on', b.dataset.id === s.catId));
+  const c = catById(s.catId);
+  let p = '<span class="sub">カテゴリを選んでね</span>';
+  if (c && +c.weekly) {
+    const [ws, we] = weekRange(parse(s.date));
+    const rem = c.weekly - (sumBy(ws, we, s.id)[c.id] || 0), after = rem - amt;
+    p = `${esc(c.name)}：残り ${rem < 0 ? '<span class="neg">超過 ' + yen(-rem) + '</span>' : yen(rem)} → 記録後 <b class="${after < 0 ? 'neg' : ''}">${after < 0 ? '超過 ' + yen(-after) : yen(after)}</b>`;
+  } else if (c) p = `${esc(c.name)}（予算なし）`;
+  $('#e-preview').innerHTML = p;
+  $('#e-save').disabled = !(amt > 0 && s.catId);
+}
+
+/* ---------- category sheet ---------- */
+function openCat(id) {
+  const c = id ? catById(id) : null;
+  const usedColors = D.categories.map(x => x.color);
+  catEdit = { id: c?.id || null, color: c?.color || PALETTE.find(p => !usedColors.includes(p)) || PALETTE[0] };
+  openSheet(`<div class="row"><b style="font-size:17px">${c ? 'カテゴリを編集' : 'カテゴリを追加'}</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
+    <label class="f">名前</label><input id="c-name" value="${esc(c?.name || '')}" maxlength="20">
+    <label class="f">週の予算（円・0なら予算なし）</label><input id="c-weekly" inputmode="numeric" value="${c ? (+c.weekly || 0) : ''}" placeholder="3000">
+    <label class="f">色</label><div class="palette">${PALETTE.map(p => `<button data-act="catColor" data-c="${p}" style="background:${p}" class="${p === catEdit.color ? 'on' : ''}"></button>`).join('')}</div>
+    <div class="row" style="margin-top:18px">${c ? `<button class="btn danger" data-act="catDelete">削除</button>` : ''}<button class="btn primary block" data-act="catSave">保存</button></div>`);
+}
+
+/* ---------- AI sheets ---------- */
+function aiServiceSheet(id) {
+  const s = id ? D.ai.services.find(x => x.id === id) : null;
+  openSheet(`<div class="row"><b style="font-size:17px">${s ? 'サービス名を変更' : 'サービスを追加'}</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
+    <label class="f">サービス名</label><input id="a-name" value="${esc(s?.name || '')}" maxlength="30" placeholder="例：画像生成サービスA">
+    <label class="f">開始時点の残高（pt・任意）</label><input id="a-init" inputmode="numeric" placeholder="今の残りポイント" ${s ? 'disabled' : ''}>
+    <button class="btn primary block" style="margin-top:18px" data-act="aiServiceSave" data-id="${s?.id || ''}">保存</button>`);
+}
+function aiBuySheet(id) {
+  const s = D.ai.services.find(x => x.id === id);
+  const def = activeCats().find(c => c.name.includes('AI')) || activeCats()[0];
+  openSheet(`<div class="row"><b style="font-size:17px">${esc(s.name)}：ポイント購入</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
+    <label class="f">払った金額（円）</label><input id="b-yen" inputmode="numeric">
+    <label class="f">増えたポイント</label><input id="b-pt" inputmode="numeric">
+    <label class="f">支出のカテゴリ</label><select id="b-cat">${activeCats().map(c => `<option value="${c.id}" ${def && c.id === def.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+    <div class="sub" style="margin-top:8px">支出としても記録されるよ（ホームの予算に反映）。</div>
+    <button class="btn primary block" style="margin-top:14px" data-act="aiBuySave" data-id="${id}">記録する</button>`);
+}
+function aiCheckSheet(id) {
+  const s = D.ai.services.find(x => x.id === id), lc = lastCheck(id);
+  const bought = lc ? D.ai.purchases.filter(p => p.serviceId === id && p.ts > lc.ts).reduce((a, p) => a + p.points, 0) : 0;
+  openSheet(`<div class="row"><b style="font-size:17px">${esc(s.name)}：残高を入力</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
+    ${lc ? `<div class="sub" style="margin-top:8px">前回 ${md(ymd(new Date(lc.ts)))}：${lc.balance.toLocaleString()} pt${bought ? ` ／ その後の購入 +${bought.toLocaleString()} pt` : ''}</div>` : '<div class="sub" style="margin-top:8px">初回はここが基準になるよ（消費は次回から計算）。</div>'}
+    <label class="f">今の残りポイント</label><input id="k-bal" inputmode="numeric">
+    <div class="preview" id="k-preview"></div>
+    <button class="btn primary block" style="margin-top:10px" data-act="aiCheckSave" data-id="${id}">記録する</button>`);
+  $('#k-bal').dataset.prev = lc ? lc.balance + bought : '';
+  $('#k-bal').dataset.sid = id;
+}
+function aiDetailSheet(id) {
+  const s = D.ai.services.find(x => x.id === id);
+  const ivs = Object.fromEntries(aiIntervals(id).map(iv => [iv.check.id, iv]));
+  const ev = [
+    ...D.ai.purchases.filter(p => p.serviceId === id).map(p => ({ ts: p.ts, html: `<div class="grow"><div>購入 +${p.points.toLocaleString()} pt</div><div class="sub">${md(ymd(new Date(p.ts)))} ・ ${yen(p.yen)}</div></div><button class="btn sm danger" data-act="aiDelPurchase" data-id="${p.id}">削除</button>` })),
+    ...D.ai.checks.filter(c => c.serviceId === id).map(c => ({ ts: c.ts, html: `<div class="grow"><div>残高 ${c.balance.toLocaleString()} pt</div><div class="sub">${md(ymd(new Date(c.ts)))}${ivs[c.id] ? ` ・ 前回から ${ivs[c.id].used.toLocaleString()} pt 消費 ${ptYen(id, ivs[c.id].used)}` : ' ・ 基準'}</div></div><button class="btn sm danger" data-act="aiDelCheck" data-id="${c.id}">削除</button>` }))
+  ].sort((a, b) => b.ts.localeCompare(a.ts));
+  openSheet(`<div class="row"><b style="font-size:17px">${esc(s.name)}</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
+    <div class="card" style="padding:4px 14px;margin-top:10px">${ev.length ? ev.map(e => `<div class="li">${e.html}</div>`).join('') : '<div class="empty">まだ記録がないよ</div>'}</div>
+    <div class="row"><button class="btn block" data-act="aiRename" data-id="${id}">名前を変更</button><button class="btn danger block" data-act="aiDelete" data-id="${id}">サービスを削除</button></div>`);
+}
+
+/* ---------- export / import ---------- */
+async function exportData() {
+  const name = `osaifu-backup-${today()}.json`;
+  const file = new File([JSON.stringify(D)], name, { type: 'application/json' });
+  const mark = () => { D.settings.lastExport = new Date().toISOString(); save(); render(); };
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); mark(); toast('書き出したよ'); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  mark(); toast('書き出したよ');
+}
+$('#import-file').addEventListener('change', async ev => {
+  const f = ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  try {
+    const obj = JSON.parse(await f.text());
+    if (!Array.isArray(obj.categories) || !Array.isArray(obj.entries)) throw new Error('format');
+    if (!confirm(`記録 ${obj.entries.length}件のデータを読み込むよ。今のデータは上書きされるけどいい？`)) return;
+    D = migrate(obj); save(); render(); toast('読み込んだよ');
+  } catch (e) { alert('読み込めなかったよ。このアプリで書き出したファイルを選んでね。'); }
+});
+
+/* ---------- actions ---------- */
+const ACT = {
+  tab: d => { tab = d.tab; closeSheet(); render(); window.scrollTo(0, 0); },
+  closeSheet,
+  newEntry: () => openEntry(null),
+  editEntry: d => openEntry(d.id),
+  key: d => {
+    let a = entryState.amount;
+    if (d.k === '⌫') a = a.slice(0, -1);
+    else { a = (a + d.k).replace(/^0+/, ''); if (a.length > 8) return; }
+    entryState.amount = a; updateEntryUI();
+  },
+  eCat: d => { entryState.catId = d.id; updateEntryUI(); },
+  eSave: () => {
+    const s = entryState, amount = int(s.amount);
+    s.memo = $('#e-memo').value.trim(); s.date = $('#e-date').value || today();
+    if (!(amount > 0) || !s.catId) return;
+    if (s.id) {
+      const e = D.entries.find(x => x.id === s.id);
+      Object.assign(e, { amount, catId: s.catId, memo: s.memo, date: s.date });
+      if (e.purchaseId) { const p = D.ai.purchases.find(x => x.id === e.purchaseId); if (p) p.yen = amount; }
+      save(); closeSheet(); render(); toast('更新したよ');
+    } else {
+      const now = new Date();
+      const e = { id: uid(), amount, catId: s.catId, memo: s.memo, date: s.date,
+        time: s.date === today() ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : null, createdAt: now.toISOString() };
+      D.entries.push(e); save(); closeSheet(); render();
+      toast(`${catLabel(e.catId)} ${yen(amount)} を記録`, '取り消す', () => { D.entries = D.entries.filter(x => x.id !== e.id); save(); render(); });
+    }
+  },
+  eDelete: () => {
+    if (!confirm('この記録を削除する？')) return;
+    const e = D.entries.find(x => x.id === entryState.id);
+    D.entries = D.entries.filter(x => x.id !== e.id);
+    if (e.purchaseId) D.ai.purchases = D.ai.purchases.filter(p => p.id !== e.purchaseId);
+    save(); closeSheet(); render(); toast('削除したよ');
+  },
+  histMove: d => { histMonth.setMonth(histMonth.getMonth() + +d.d); render(); },
+  statMode: d => { statMode = d.m; statRef = new Date(); render(); },
+  statMove: d => {
+    if (statMode === 'week') statRef = addDays(statRef, 7 * d.d);
+    else { statRef = new Date(statRef.getFullYear(), statRef.getMonth() + +d.d, 1); }
+    render();
+  },
+  editCat: d => openCat(d.id),
+  catColor: d => { catEdit.color = d.c; document.querySelectorAll('.palette button').forEach(b => b.classList.toggle('on', b.dataset.c === d.c)); },
+  catSave: () => {
+    const name = $('#c-name').value.trim(), weekly = int($('#c-weekly').value);
+    if (!name) { alert('名前を入れてね'); return; }
+    if (catEdit.id) Object.assign(catById(catEdit.id), { name, weekly, color: catEdit.color });
+    else D.categories.push({ id: uid(), name, weekly, color: catEdit.color });
+    save(); closeSheet(); render();
+  },
+  catDelete: () => {
+    const c = catById(catEdit.id), n = D.entries.filter(e => e.catId === c.id).length;
+    if (n) { if (!confirm(`「${c.name}」には記録が${n}件あるので、非表示にするよ（集計には残る）。いい？`)) return; c.archived = true; }
+    else { if (!confirm(`「${c.name}」を削除する？`)) return; D.categories = D.categories.filter(x => x.id !== c.id); }
+    save(); closeSheet(); render();
+  },
+  catRestore: d => { delete catById(d.id).archived; save(); render(); },
+  catMove: d => {
+    const act = activeCats(), i = act.findIndex(c => c.id === d.id), j = i + +d.d;
+    if (j < 0 || j >= act.length) return;
+    const a = D.categories.indexOf(act[i]), b = D.categories.indexOf(act[j]);
+    [D.categories[a], D.categories[b]] = [D.categories[b], D.categories[a]];
+    save(); render();
+  },
+  exportData: () => exportData(),
+  importData: () => $('#import-file').click(),
+  wipe: () => {
+    if (!confirm('すべての記録と設定を消すよ。元に戻せないけどいい？')) return;
+    if (!confirm('本当に消す？（先にバックアップを書き出すのがおすすめ）')) return;
+    D = defaultData(); save(); render(); toast('初期状態に戻したよ');
+  },
+  aiAdd: () => aiServiceSheet(null),
+  aiRename: d => aiServiceSheet(d.id),
+  aiServiceSave: d => {
+    const name = $('#a-name').value.trim();
+    if (!name) { alert('名前を入れてね'); return; }
+    if (d.id) D.ai.services.find(s => s.id === d.id).name = name;
+    else {
+      const s = { id: uid(), name }; D.ai.services.push(s);
+      const init = $('#a-init').value.trim();
+      if (init !== '') D.ai.checks.push({ id: uid(), serviceId: s.id, ts: new Date().toISOString(), balance: int(init) });
+    }
+    save(); closeSheet(); render();
+  },
+  aiBuy: d => aiBuySheet(d.id),
+  aiBuySave: d => {
+    const y = int($('#b-yen').value), pt = int($('#b-pt').value), catId = $('#b-cat').value;
+    if (!(y > 0) || !(pt > 0)) { alert('金額とポイントを入れてね'); return; }
+    const s = D.ai.services.find(x => x.id === d.id), now = new Date();
+    const p = { id: uid(), serviceId: d.id, ts: now.toISOString(), yen: y, points: pt };
+    const e = { id: uid(), amount: y, catId, memo: `${s.name} ${pt.toLocaleString()}pt`, date: today(), time: `${pad(now.getHours())}:${pad(now.getMinutes())}`, createdAt: now.toISOString(), purchaseId: p.id };
+    p.entryId = e.id;
+    D.ai.purchases.push(p); if (catId) D.entries.push(e);
+    save(); closeSheet(); render(); toast(`${yen(y)}（${pt.toLocaleString()}pt）を記録`);
+  },
+  aiCheck: d => aiCheckSheet(d.id),
+  aiCheckSave: d => {
+    const v = $('#k-bal').value.trim();
+    if (v === '') { alert('残りポイントを入れてね'); return; }
+    D.ai.checks.push({ id: uid(), serviceId: d.id, ts: new Date().toISOString(), balance: int(v) });
+    save(); closeSheet(); render(); toast('残高を記録したよ');
+  },
+  aiDetail: d => aiDetailSheet(d.id),
+  aiDelPurchase: d => {
+    if (!confirm('この購入記録を削除する？（支出の記録も一緒に消えるよ）')) return;
+    const p = D.ai.purchases.find(x => x.id === d.id);
+    D.ai.purchases = D.ai.purchases.filter(x => x.id !== d.id);
+    D.entries = D.entries.filter(e => e.id !== p.entryId);
+    save(); aiDetailSheet(p.serviceId); render();
+  },
+  aiDelCheck: d => {
+    if (!confirm('この残高記録を削除する？')) return;
+    const c = D.ai.checks.find(x => x.id === d.id);
+    D.ai.checks = D.ai.checks.filter(x => x.id !== d.id);
+    save(); aiDetailSheet(c.serviceId); render();
+  },
+  aiDelete: d => {
+    const s = D.ai.services.find(x => x.id === d.id);
+    if (!confirm(`「${s.name}」を削除する？（ポイントの記録は消えるけど、支出の記録は残るよ）`)) return;
+    D.ai.services = D.ai.services.filter(x => x.id !== d.id);
+    D.ai.checks = D.ai.checks.filter(x => x.serviceId !== d.id);
+    const pids = D.ai.purchases.filter(x => x.serviceId === d.id).map(x => x.id);
+    D.ai.purchases = D.ai.purchases.filter(x => x.serviceId !== d.id);
+    D.entries.forEach(e => { if (pids.includes(e.purchaseId)) delete e.purchaseId; });
+    save(); closeSheet(); render();
+  }
+};
+const CHG = {
+  histCat: v => { histCat = v; render(); },
+  statTimeCat: v => { statTimeCat = v; render(); },
+  statTrendCat: v => { statTrendCat = v; render(); },
+  weekStart: v => { D.settings.weekStart = +v; save(); render(); toast('週の始まりを変更したよ'); }
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (!t || t.disabled) return;
+  if (t.tagName === 'A') e.preventDefault();
+  ACT[t.dataset.act]?.(t.dataset, t, e);
+});
+document.addEventListener('change', e => { const t = e.target.closest('[data-change]'); if (t) CHG[t.dataset.change]?.(t.value, t); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'e-memo') entryState.memo = e.target.value;
+  if (e.target.id === 'e-date') { entryState.date = e.target.value || today(); updateEntryUI(); }
+  if (e.target.id === 'k-bal') {
+    const prev = e.target.dataset.prev, v = e.target.value.trim();
+    $('#k-preview').innerHTML = prev !== '' && v !== '' ? `前回から <b>${(+prev - int(v)).toLocaleString()} pt</b> 消費 ${ptYen(e.target.dataset.sid, +prev - int(v))}` : '';
+  }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#sheet').classList.contains('show')) render(); });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+render();
+</script>
+</body>
+</html>
