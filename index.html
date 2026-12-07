@@ -118,14 +118,14 @@ function defaultData() {
   const mk = (name, weekly, i) => ({ id: uid() + i, name, weekly, color: PALETTE[i] });
   return {
     version: 1,
-    settings: { weekStart: 1, lastExport: null },
+    settings: { weekStart: 1, lastExport: null, aiRemindDays: 7 },
     categories: [mk('外食',3000,0), mk('趣味',3000,1), mk('買い物',3000,2), mk('AI生成',2000,3), mk('コンテンツ',1500,4), mk('その他',2000,7)],
     entries: [],
     ai: { services: [], purchases: [], checks: [] }
   };
 }
 function migrate(d) {
-  d.settings = Object.assign({ weekStart: 1, lastExport: null }, d.settings || {});
+  d.settings = Object.assign({ weekStart: 1, lastExport: null, aiRemindDays: 7 }, d.settings || {});
   d.categories = d.categories || [];
   d.entries = d.entries || [];
   d.ai = Object.assign({ services: [], purchases: [], checks: [] }, d.ai || {});
@@ -197,9 +197,25 @@ let entryState = null, catEdit = null;
 function render() {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#fab').style.display = (tab === 'home' || tab === 'history') ? '' : 'none';
+  $('nav [data-tab="ai"]').textContent = aiDue().length ? 'AIポイント●' : 'AIポイント';
   $('#main').innerHTML = ({ home: viewHome, history: viewHistory, stats: viewStats, ai: viewAI, settings: viewSettings })[tab]();
 }
 
+function daysSinceCheck(sid) {
+  const lc = lastCheck(sid);
+  return lc ? Math.round((parse(today()) - parse(ymd(new Date(lc.ts)))) / 864e5) : null;
+}
+function aiDue() {
+  const n = D.settings.aiRemindDays;
+  if (!n) return [];
+  return D.ai.services.filter(s => { const d = daysSinceCheck(s.id); return d === null || d >= n; });
+}
+function aiWarn() {
+  return aiDue().map(s => {
+    const d = daysSinceCheck(s.id);
+    return `<div class="warn row"><span>${esc(s.name)}：${d === null ? 'まだ残高を入力してないよ' : `前回の残高入力から${d}日たってるよ`}</span><button class="btn sm primary" data-act="aiCheck" data-id="${s.id}" style="white-space:nowrap">入力する</button></div>`;
+  }).join('');
+}
 function backupWarn() {
   if (!D.entries.length) return '';
   const last = D.settings.lastExport;
@@ -218,7 +234,7 @@ function viewHome() {
   const cats = activeCats();
   const tb = cats.reduce((s, c) => s + (+c.weekly || 0), 0);
   const tu = cats.reduce((s, c) => s + (wk[c.id] || 0), 0);
-  let h = backupWarn();
+  let h = aiWarn() + backupWarn();
   h += `<div class="card"><div class="row"><span class="sub">今週 ${md(ws)}〜${md(we)}</span><span class="sub">あと${daysLeft}日</span></div>
     <div class="sub" style="margin-top:8px">今週あと使えるお金（合計）</div>
     <div class="big num ${tb - tu < 0 ? 'neg' : ''}">${tb - tu < 0 ? '超過 ' + yen(tu - tb) : yen(tb - tu)}</div>
@@ -330,7 +346,7 @@ function viewAI() {
   for (const s of D.ai.services) {
     const lc = lastCheck(s.id), u = aiUsageIn(s.id, ws, we), r = aiRate(s.id);
     h += `<div class="card"><div class="row"><b>${esc(s.name)}</b><a href="#" class="sub" data-act="aiDetail" data-id="${s.id}">履歴・編集</a></div>
-      <div class="row sub" style="margin-top:6px"><span>最新の残高</span><span class="num">${lc ? `${lc.balance.toLocaleString()} pt（${md(ymd(new Date(lc.ts)))}）` : 'まだ入力なし'}</span></div>
+      <div class="row sub" style="margin-top:6px"><span>最新の残高</span><span class="num ${aiDue().includes(s) ? 'neg' : ''}">${lc ? `${lc.balance.toLocaleString()} pt（${md(ymd(new Date(lc.ts)))}・${daysSinceCheck(s.id)}日前）` : 'まだ入力なし'}</span></div>
       <div class="row sub"><span>今週の消費</span><span class="num">${u.toLocaleString()} pt ${ptYen(s.id, u)}</span></div>
       <div class="row sub"><span>平均単価</span><span class="num">${r == null ? '購入記録なし' : `1pt ≈ ¥${r.toFixed(2)}`}</span></div>
       <div class="row" style="margin-top:10px"><button class="btn block" data-act="aiBuy" data-id="${s.id}">購入</button><button class="btn primary block" data-act="aiCheck" data-id="${s.id}">残高を入力</button></div></div>`;
@@ -357,7 +373,10 @@ function viewSettings() {
     h += `<h2>非表示のカテゴリ</h2><div class="card" style="padding:4px 14px">${arc.map(c => `<div class="li"><span class="dot" style="background:${c.color}"></span><div class="grow sub">${esc(c.name)}</div><button class="btn sm" data-act="catRestore" data-id="${c.id}">戻す</button></div>`).join('')}</div>
       <div class="sub" style="margin:4px 2px">記録が残っているカテゴリは、削除すると非表示になるよ（集計には残る）。</div>`;
   }
-  h += `<h2>データ</h2><div class="card">
+  h += `<h2>AIポイントの残高入力リマインド</h2><div class="card"><select data-change="aiRemindDays">
+    ${[[0,'通知しない'],[3,'3日ごと'],[5,'5日ごと'],[7,'7日ごと'],[10,'10日ごと'],[14,'14日ごと']].map(([v, l]) => `<option value="${v}" ${D.settings.aiRemindDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <div class="sub" style="margin-top:8px">前回の入力からこの日数がたつと、ホームに表示するよ。</div></div>
+  <h2>データ</h2><div class="card">
     <div class="sub" style="margin-bottom:10px">データはこのiPhoneの中だけに保存されてるよ。機種変更やアプリの削除に備えて、ときどき書き出してね。${D.settings.lastExport ? `<br>最終バックアップ：${md(ymd(new Date(D.settings.lastExport)))}` : ''}</div>
     <button class="btn primary block" data-act="exportData">書き出す（バックアップ）</button>
     <button class="btn block" style="margin-top:8px" data-act="importData">読み込む（復元）</button>
@@ -625,6 +644,7 @@ const ACT = {
 const CHG = {
   histCat: v => { histCat = v; render(); },
   statTrendCat: v => { statTrendCat = v; render(); },
+  aiRemindDays: v => { D.settings.aiRemindDays = +v; save(); render(); },
   weekStart: v => { D.settings.weekStart = +v; save(); render(); toast('週の始まりを変更したよ'); }
 };
 document.addEventListener('click', e => {
