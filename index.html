@@ -171,7 +171,7 @@ const curWeek = () => ymd(weekStartOf(new Date()));
 /* ---------- 積み立て型の予算 ---------- */
 // 毎週 weekly を加算し、使った分を引く。週末に上限を超えた分は「浮いたお金」へ。
 function carryCalc(c, excludeId) {
-  const weekly = +c.weekly || 0, cap = weekly * (+c.capWeeks || 4);
+  const weekly = +c.weekly || 0, cw = c.capWeeks ?? 4, cap = cw === 0 ? Infinity : weekly * cw;
   const start = weekStartOf(parse(c.carryStart || D.settings.savingsStart));
   const cur = curWeek();
   const res = { overflow: {}, endBal: {}, available: 0, used: 0, startAvail: 0, cap, start: ymd(start) };
@@ -316,7 +316,7 @@ function viewHome() {
       head = `<span class="remain num ${a < 0 ? 'neg' : ''}">${a < 0 ? 'マイナス ' + yen(-a) : '使える ' + yen(a)}</span>`;
       body = `<div class="bar"><i style="width:${pct}%;background:${a < 0 ? 'var(--danger)' : c.color}"></i></div>
       <div class="sub">今週使った ${yen(used)}${k.moved ? ` ・ 振り替え ${yen(k.moved)}` : ''}</div>
-      <div class="sub">毎週 +${yen(b)} ・ 上限 ${yen(k.cap)}</div>`;
+      <div class="sub">毎週 +${yen(b)} ・ 上限 ${k.cap === Infinity ? 'なし' : yen(k.cap)}</div>`;
     } else {
       const rem = b - used, pct = Math.min(100, used / b * 100);
       head = `<span class="remain num ${rem < 0 ? 'neg' : ''}">${rem < 0 ? '超過 ' + yen(-rem) : '残り ' + yen(rem)}</span>`;
@@ -366,8 +366,9 @@ function viewHistory() {
       body += `<div class="dhead"><span>${md(cur)}</span><span class="num">${yen(dt)}</span></div><div class="card" style="padding:4px 14px">`;
     }
     if (e.transfer) {
-      body += `<div class="li"><span class="dot" style="background:${catColor(e.catId)}"></span>
-        <div class="grow"><div class="ell">${esc(catLabel(e.catId))}<span class="tag">振り替え</span> <span class="sub">浮いたお金へ</span></div><div class="sub">${e.time || ''}</div></div>
+      const canUndo = e.date === today();
+      body += `<div class="li" ${canUndo ? `data-act="transferUndo" data-id="${e.id}"` : ''}><span class="dot" style="background:${catColor(e.catId)}"></span>
+        <div class="grow"><div class="ell">${esc(catLabel(e.catId))}<span class="tag">振り替え</span> <span class="sub">浮いたお金へ</span></div><div class="sub">${e.time || ''}${canUndo ? ' ・ タップで取り消し（今日中のみ）' : ''}</div></div>
         <b class="num" style="color:var(--good)">${yen(e.amount)}</b></div>`;
       continue;
     }
@@ -453,7 +454,7 @@ function viewSettings() {
     <h2>カテゴリと週の予算</h2><div class="card" style="padding:4px 14px">`;
   act.forEach((c, i) => {
     h += `<div class="li"><span class="dot" style="background:${c.color}"></span>
-      <div class="grow" data-act="editCat" data-id="${c.id}"><div class="ell">${esc(c.name)}</div><div class="sub num">${+c.weekly ? (c.mode === 'carry' ? `積み立て 週 +${yen(c.weekly)}・上限${c.capWeeks || 4}週分` : '毎週リセット 週 ' + yen(c.weekly)) : '予算なし'}</div></div>
+      <div class="grow" data-act="editCat" data-id="${c.id}"><div class="ell">${esc(c.name)}</div><div class="sub num">${+c.weekly ? (c.mode === 'carry' ? `積み立て 週 +${yen(c.weekly)}・${(c.capWeeks ?? 4) === 0 ? '上限なし' : `上限${c.capWeeks ?? 4}週分`}` : '毎週リセット 週 ' + yen(c.weekly)) : '予算なし'}</div></div>
       <button class="mini" data-act="catMove" data-id="${c.id}" data-d="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
       <button class="mini" data-act="catMove" data-id="${c.id}" data-d="1" ${i === act.length - 1 ? 'disabled' : ''}>↓</button>
       <button class="btn sm" data-act="editCat" data-id="${c.id}">編集</button></div>`;
@@ -539,14 +540,14 @@ function openCat(id) {
   const c = id ? catById(id) : null;
   const usedColors = D.categories.map(x => x.color);
   catEdit = { id: c?.id || null, color: c?.color || PALETTE.find(p => !usedColors.includes(p)) || PALETTE[0], mode: c?.mode || 'reset' };
-  const capW = +c?.capWeeks || 4;
+  const capW = c?.capWeeks ?? 4;
   openSheet(`<div class="row"><b style="font-size:17px">${c ? 'カテゴリを編集' : 'カテゴリを追加'}</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
     <label class="f">名前</label><input id="c-name" value="${esc(c?.name || '')}" maxlength="20">
     <label class="f">週の予算（円・0なら予算なし）</label><input id="c-weekly" inputmode="numeric" value="${c ? (+c.weekly || 0) : ''}" placeholder="3000">
     <label class="f">予算の種類</label>
     <div class="seg" id="c-mode" style="margin-bottom:0"><button data-act="catMode" data-m="reset" class="${catEdit.mode === 'reset' ? 'on' : ''}">毎週リセット</button><button data-act="catMode" data-m="carry" class="${catEdit.mode === 'carry' ? 'on' : ''}">積み立て</button></div>
     <div id="c-carry" style="display:${catEdit.mode === 'carry' ? '' : 'none'}">
-      <label class="f">使える額の上限</label><select id="c-cap">${[1,2,3,4,6,8,10,12].map(n => `<option value="${n}" ${n === capW ? 'selected' : ''}>${n}週分まで</option>`).join('')}</select>
+      <label class="f">使える額の上限</label><select id="c-cap">${[1,2,3,4,6,8,10,12,26,52,0].map(n => `<option value="${n}" ${n === capW ? 'selected' : ''}>${n === 0 ? '上限なし' : n === 26 ? '26週分まで（半年）' : n === 52 ? '52週分まで（1年）' : n + '週分まで'}</option>`).join('')}</select>
       <div class="sub" style="margin-top:6px">毎週、予算額が「使える額」に足されていくよ。使わなかった分は持ち越し、上限を超えた分は「浮いたお金」に回る。使いすぎたらマイナスのまま持ち越し。</div></div>
     <div id="c-reset-note" class="sub" style="margin-top:6px;display:${catEdit.mode === 'reset' ? '' : 'none'}">週の初めに残りが予算額に戻るよ。</div>
     <label class="f">色</label><div class="palette">${PALETTE.map(p => `<button data-act="catColor" data-c="${p}" style="background:${p}" class="${p === catEdit.color ? 'on' : ''}"></button>`).join('')}</div>
@@ -672,6 +673,12 @@ const ACT = {
   },
   catHistory: d => { histCat = d.id; histMonth = new Date(); histMonth.setDate(1); tab = 'history'; render(); window.scrollTo(0, 0); },
   transferOpen: d => openTransfer(d.id),
+  transferUndo: d => {
+    const t = D.transfers.find(x => x.id === d.id);
+    if (!t || t.date !== today()) return;
+    if (!confirm(`${catLabel(t.catId)} の振り替え ${yen(t.amount)} を取り消す？（使える額に戻って、浮いたお金から引かれるよ）`)) return;
+    D.transfers = D.transfers.filter(x => x.id !== t.id); save(); render(); toast('振り替えを取り消したよ');
+  },
   transferAll: d => { $('#t-amt').value = d.a; },
   transferSave: d => {
     const c = catById(d.id), a = carryCalc(c).available, amt = int($('#t-amt').value);
@@ -694,7 +701,7 @@ const ACT = {
   catSave: () => {
     const name = $('#c-name').value.trim(), weekly = int($('#c-weekly').value);
     if (!name) { alert('名前を入れてね'); return; }
-    const mode = catEdit.mode, capWeeks = int($('#c-cap').value) || 4;
+    const mode = catEdit.mode, capWeeks = int($('#c-cap').value);
     let c = catEdit.id ? catById(catEdit.id) : null;
     if (!c) { c = { id: uid(), since: curWeek() }; D.categories.push(c); }
     if (mode === 'carry' && c.mode !== 'carry') c.carryStart = curWeek();
