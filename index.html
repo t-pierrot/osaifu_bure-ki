@@ -391,7 +391,7 @@ function viewStats() {
     h += `<div style="margin:6px 0 12px"><div class="row"><span class="cat-name"><span class="dot" style="background:${catColor(id)}"></span>${esc(catLabel(id))}</span>
       <span class="num"><b class="${b && v > b ? 'neg' : ''}">${yen(v)}</b>${b ? ` <span class="sub">/ ${yen(b)}</span>` : ''}</span></div>
       <div class="bar" style="position:relative"><i style="width:${v / maxv * 100}%;background:${b && v > b ? 'var(--danger)' : catColor(id)}"></i></div>
-      <div class="sub">${total ? Math.round(v / total * 100) : 0}%${b ? ` ・予算の${Math.round(v / b * 100)}%` : ''}</div></div>`;
+      ${b ? `<div class="sub">予算の${Math.round(v / b * 100)}%</div>` : ''}</div>`;
   }
   h += `</div>`;
   const sp = D.entries.filter(e => e.special && e.date >= from && e.date <= to).sort((a, b) => b.date.localeCompare(a.date));
