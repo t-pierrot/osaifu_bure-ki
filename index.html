@@ -530,7 +530,7 @@ function openCat(id) {
     <label class="f">予算の種類</label>
     <div class="seg" id="c-mode" style="margin-bottom:0"><button data-act="catMode" data-m="reset" class="${catEdit.mode === 'reset' ? 'on' : ''}">毎週リセット</button><button data-act="catMode" data-m="carry" class="${catEdit.mode === 'carry' ? 'on' : ''}">積み立て</button></div>
     <div id="c-carry" style="display:${catEdit.mode === 'carry' ? '' : 'none'}">
-      <label class="f">使える額の上限</label><select id="c-cap">${[1,2,3,4,6,8].map(n => `<option value="${n}" ${n === capW ? 'selected' : ''}>${n}週分まで</option>`).join('')}</select>
+      <label class="f">使える額の上限</label><select id="c-cap">${[1,2,3,4,6,8,10,12].map(n => `<option value="${n}" ${n === capW ? 'selected' : ''}>${n}週分まで</option>`).join('')}</select>
       <div class="sub" style="margin-top:6px">毎週、予算額が「使える額」に足されていくよ。使わなかった分は持ち越し、上限を超えた分は「浮いたお金」に回る。使いすぎたらマイナスのまま持ち越し。</div></div>
     <div id="c-reset-note" class="sub" style="margin-top:6px;display:${catEdit.mode === 'reset' ? '' : 'none'}">週の初めに残りが予算額に戻るよ。</div>
     <label class="f">色</label><div class="palette">${PALETTE.map(p => `<button data-act="catColor" data-c="${p}" style="background:${p}" class="${p === catEdit.color ? 'on' : ''}"></button>`).join('')}</div>
