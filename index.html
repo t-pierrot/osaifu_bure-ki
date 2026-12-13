@@ -169,7 +169,7 @@ const daysIn = d => new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
 const curWeek = () => ymd(weekStartOf(new Date()));
 
 /* ---------- 積み立て型の予算 ---------- */
-// 毎週 weekly を加算し、使った分を引く。週末に上限を超えた分は「浮いたお金」へ。
+// 毎週 weekly を加算し、使った分を引く。週末に上限を超えた分は切り捨て。
 function carryCalc(c, excludeId) {
   const weekly = +c.weekly || 0, cw = c.capWeeks ?? 4, cap = cw === 0 ? Infinity : weekly * cw;
   const start = weekStartOf(parse(c.carryStart || D.settings.savingsStart));
@@ -189,39 +189,6 @@ function carryCalc(c, excludeId) {
   return res;
 }
 
-/* ---------- 浮いたお金・連続記録 ---------- */
-function savingsInfo() {
-  const start = weekStartOf(parse(D.settings.savingsStart)), cur = weekStartOf(new Date());
-  const cats = activeCats().filter(c => +c.weekly > 0);
-  const cc = {};
-  cats.forEach(c => { if (c.mode === 'carry') cc[c.id] = carryCalc(c); });
-  const weeks = [];
-  for (let w = start; w < cur; w = addDays(w, 7)) {
-    const ws = ymd(w), we = ymd(addDays(w, 6)), sums = sumBy(ws, we);
-    let saved = 0, ok = true;
-    for (const c of cats) {
-      if (c.since && ws < c.since) continue;
-      const k = cc[c.id];
-      if (k && ws >= k.start) { saved += k.overflow[ws] || 0; if ((k.endBal[ws] ?? 0) < 0) ok = false; }
-      else { const d = c.weekly - (sums[c.id] || 0); saved += d; if (d < 0) ok = false; }
-    }
-    weeks.push({ ws, saved, ok });
-  }
-  let streak = 0;
-  for (let i = weeks.length - 1; i >= 0 && weeks[i].ok; i--) streak++;
-  const tf = D.transfers.filter(t => t.date >= D.settings.savingsStart);
-  const [cws, cwe] = weekRange(new Date());
-  const movedThisWeek = tf.filter(t => t.date >= cws && t.date <= cwe).reduce((a, t) => a + t.amount, 0);
-  return { movedThisWeek, total: weeks.reduce((a, w) => a + w.saved, 0) + tf.reduce((a, t) => a + t.amount, 0), last: weeks[weeks.length - 1], streak, weeks: weeks.length, okWeeks: weeks.filter(w => w.ok).length };
-}
-const signYen = n => (n < 0 ? '−' : '+') + yen(Math.abs(n));
-function savingsCard() {
-  const s = savingsInfo();
-  return `<div class="card"><div class="row"><span class="sub">浮いたお金の累計（${md(D.settings.savingsStart)}から）</span>${s.streak ? `<span class="sub"><b>${s.streak}週連続</b> 予算内</span>` : ''}</div>
-    <div class="big num" style="color:${s.total < 0 ? 'var(--danger)' : 'var(--good)'}">${s.total < 0 ? '−' : ''}${yen(Math.abs(s.total))}</div>
-    <div class="sub">${s.weeks ? `先週 ${signYen(s.last.saved)} ・ 予算内 ${s.okWeeks}/${s.weeks}週` : '今週が終わると、予算から浮いた分がここに積み上がっていくよ'}</div>
-    ${s.movedThisWeek ? `<div class="sub">今週の振り替え ${signYen(s.movedThisWeek)}</div>` : ''}</div>`;
-}
 
 /* ---------- AI points ---------- */
 function aiIntervals(sid) {
@@ -298,7 +265,7 @@ function viewHome() {
   let avail = 0;
   for (const c of cats) if (+c.weekly) avail += cc[c.id] ? cc[c.id].available : c.weekly - (wk[c.id] || 0);
   const usedWeek = Object.values(wk).reduce((a, b) => a + b, 0);
-  let h = aiWarn() + backupWarn() + savingsCard();
+  let h = aiWarn() + backupWarn();
   h += `<div class="card"><div class="row"><span class="sub">今週 ${md(ws)}〜${md(we)}</span><span class="sub">あと${daysLeft}日</span></div>
     <div class="sub" style="margin-top:8px">今週あと使えるお金（合計）</div>
     <div class="big num ${avail < 0 ? 'neg' : ''}">${avail < 0 ? '超過 ' + yen(-avail) : yen(avail)}</div>
@@ -327,7 +294,6 @@ function viewHome() {
         <span class="cat-name"><span class="dot" style="background:${c.color}"></span><span class="ell">${esc(c.name)}</span>${k ? '<span class="tag">積み立て</span>' : ''}<span class="sub" style="font-weight:400">›</span></span>${head}
       </div>${body}
       <div class="sub" style="margin-top:4px">今月の着地予想 <b class="num ${b && fc > mTarget ? 'neg' : ''}">${yen(fc)}</b>${b ? `（目安 ${yen(mTarget)}）` : ''}</div>
-      ${k && k.available > 0 ? `<div style="text-align:right;margin-top:8px"><button class="btn sm" data-act="transferOpen" data-id="${c.id}">浮いたお金へ移す</button></div>` : ''}
     </div>`;
   }
   if (!cats.length) h += `<div class="empty">設定からカテゴリを追加してね</div>`;
@@ -368,8 +334,8 @@ function viewHistory() {
     if (e.transfer) {
       const canUndo = e.date === today();
       body += `<div class="li" ${canUndo ? `data-act="transferUndo" data-id="${e.id}"` : ''}><span class="dot" style="background:${catColor(e.catId)}"></span>
-        <div class="grow"><div class="ell">${esc(catLabel(e.catId))}<span class="tag">振り替え</span> <span class="sub">浮いたお金へ</span></div><div class="sub">${e.time || ''}${canUndo ? ' ・ タップで取り消し（今日中のみ）' : ''}</div></div>
-        <b class="num" style="color:var(--good)">${yen(e.amount)}</b></div>`;
+        <div class="grow"><div class="ell">${esc(catLabel(e.catId))}<span class="tag">振り替え</span> <span class="sub">使える額から除外</span></div><div class="sub">${e.time || ''}${canUndo ? ' ・ タップで取り消し（今日中のみ）' : ''}</div></div>
+        <b class="num sub">${yen(e.amount)}</b></div>`;
       continue;
     }
     body += `<div class="li" data-act="editEntry" data-id="${e.id}">
@@ -466,9 +432,7 @@ function viewSettings() {
       <div class="sub" style="margin:4px 2px">記録が残っているカテゴリは、削除すると非表示になるよ（集計には残る）。</div>`;
   }
   h += `<h2>特別出費にしていい条件</h2><div class="card"><input data-change="specialRule" value="${esc(D.settings.specialRule)}" maxlength="60">
-    <div class="sub" style="margin-top:8px">入力画面の「特別出費」の横に表示するよ。自分への歯止め用。</div></div>
-    <h2>浮いたお金</h2><div class="card"><div class="sub">${md(D.settings.savingsStart)}の週から集計してるよ。予算を超えた週はそのぶん減る。</div>
-    <button class="btn block" style="margin-top:10px" data-act="savingsReset">今週から数え直す</button></div>`;
+    <div class="sub" style="margin-top:8px">入力画面の「特別出費」の横に表示するよ。自分への歯止め用。</div></div>`;
   h += `<h2>AIポイントの残高入力リマインド</h2><div class="card"><select data-change="aiRemindDays">
     ${[[0,'通知しない'],[3,'3日ごと'],[5,'5日ごと'],[7,'7日ごと'],[10,'10日ごと'],[14,'14日ごと']].map(([v, l]) => `<option value="${v}" ${D.settings.aiRemindDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div class="sub" style="margin-top:8px">前回の入力からこの日数がたつと、ホームに表示するよ。</div></div>
@@ -521,7 +485,7 @@ function updateEntryUI() {
   document.querySelectorAll('#e-chips .chip').forEach(b => b.classList.toggle('on', b.dataset.id === s.catId));
   const c = catById(s.catId);
   let p = '<span class="sub">カテゴリを選んでね</span>';
-  if (s.special) p = '特別出費：週の予算・着地予想・浮いたお金には含めないよ';
+  if (s.special) p = '特別出費：週の予算・着地予想には含めないよ';
   else if (c && +c.weekly && c.mode === 'carry') {
     const a = carryCalc(c, s.id).available, after = a - amt;
     const f = v => v < 0 ? '<span class="neg">マイナス ' + yen(-v) + '</span>' : yen(v);
@@ -548,21 +512,10 @@ function openCat(id) {
     <div class="seg" id="c-mode" style="margin-bottom:0"><button data-act="catMode" data-m="reset" class="${catEdit.mode === 'reset' ? 'on' : ''}">毎週リセット</button><button data-act="catMode" data-m="carry" class="${catEdit.mode === 'carry' ? 'on' : ''}">積み立て</button></div>
     <div id="c-carry" style="display:${catEdit.mode === 'carry' ? '' : 'none'}">
       <label class="f">使える額の上限</label><select id="c-cap">${[1,2,3,4,6,8,10,12,26,52,0].map(n => `<option value="${n}" ${n === capW ? 'selected' : ''}>${n === 0 ? '上限なし' : n === 26 ? '26週分まで（半年）' : n === 52 ? '52週分まで（1年）' : n + '週分まで'}</option>`).join('')}</select>
-      <div class="sub" style="margin-top:6px">毎週、予算額が「使える額」に足されていくよ。使わなかった分は持ち越し、上限を超えた分は「浮いたお金」に回る。使いすぎたらマイナスのまま持ち越し。</div></div>
+      <div class="sub" style="margin-top:6px">毎週、予算額が「使える額」に足されていくよ。使わなかった分は持ち越し、上限を超えた分は切り捨て。使いすぎたらマイナスのまま持ち越し。</div></div>
     <div id="c-reset-note" class="sub" style="margin-top:6px;display:${catEdit.mode === 'reset' ? '' : 'none'}">週の初めに残りが予算額に戻るよ。</div>
     <label class="f">色</label><div class="palette">${PALETTE.map(p => `<button data-act="catColor" data-c="${p}" style="background:${p}" class="${p === catEdit.color ? 'on' : ''}"></button>`).join('')}</div>
     <div class="row" style="margin-top:18px">${c ? `<button class="btn danger" data-act="catDelete">削除</button>` : ''}<button class="btn primary block" data-act="catSave">保存</button></div>`);
-}
-
-/* ---------- 振り替え ---------- */
-function openTransfer(id) {
-  const c = catById(id), a = carryCalc(c).available;
-  openSheet(`<div class="row"><b style="font-size:17px">${esc(c.name)}：浮いたお金へ移す</b><button class="btn sm" data-act="closeSheet">閉じる</button></div>
-    <div class="sub" style="margin-top:8px">今の使える額 ${yen(a)}</div>
-    <label class="f">移す金額（円）</label>
-    <div class="row"><input id="t-amt" inputmode="numeric" placeholder="${a}"><button class="btn sm" data-act="transferAll" data-a="${a}">全部</button></div>
-    <div class="sub" style="margin-top:10px">移した分は「使える額」から引かれて、「浮いたお金」に加算されるよ。後から戻すことはできないから、「どうしても欲しいもの」用の枠を残したいなら全部は移さないでね。</div>
-    <button class="btn primary block" style="margin-top:14px" data-act="transferSave" data-id="${id}">移す</button>`);
 }
 
 /* ---------- AI sheets ---------- */
@@ -676,22 +629,11 @@ const ACT = {
     save(); closeSheet(); render(); toast('削除したよ');
   },
   catHistory: d => { histCat = d.id; histMonth = new Date(); histMonth.setDate(1); tab = 'history'; render(); window.scrollTo(0, 0); },
-  transferOpen: d => openTransfer(d.id),
   transferUndo: d => {
     const t = D.transfers.find(x => x.id === d.id);
     if (!t || t.date !== today()) return;
-    if (!confirm(`${catLabel(t.catId)} の振り替え ${yen(t.amount)} を取り消す？（使える額に戻って、浮いたお金から引かれるよ）`)) return;
+    if (!confirm(`${catLabel(t.catId)} の振り替え ${yen(t.amount)} を取り消す？（使える額に戻るよ）`)) return;
     D.transfers = D.transfers.filter(x => x.id !== t.id); save(); render(); toast('振り替えを取り消したよ');
-  },
-  transferAll: d => { $('#t-amt').value = d.a; },
-  transferSave: d => {
-    const c = catById(d.id), a = carryCalc(c).available, amt = int($('#t-amt').value);
-    if (!(amt > 0)) { alert('金額を入れてね'); return; }
-    if (amt > a) { alert(`使える額（${yen(a)}）より多くは移せないよ`); return; }
-    const now = new Date();
-    const t = { id: uid(), catId: c.id, amount: amt, date: today(), time: `${pad(now.getHours())}:${pad(now.getMinutes())}`, createdAt: now.toISOString() };
-    D.transfers.push(t); save(); closeSheet(); render();
-    toast(`${yen(amt)} を浮いたお金に移したよ`, '取り消す', () => { D.transfers = D.transfers.filter(x => x.id !== t.id); save(); render(); });
   },
   histMove: d => { histMonth.setMonth(histMonth.getMonth() + +d.d); render(); },
   statMode: d => { statMode = d.m; statRef = new Date(); render(); },
@@ -724,10 +666,6 @@ const ACT = {
     document.querySelectorAll('#c-mode button').forEach(b => b.classList.toggle('on', b.dataset.m === d.m));
     $('#c-carry').style.display = d.m === 'carry' ? '' : 'none';
     $('#c-reset-note').style.display = d.m === 'reset' ? '' : 'none';
-  },
-  savingsReset: () => {
-    if (!confirm('浮いたお金と連続記録を、今週から数え直す？')) return;
-    D.settings.savingsStart = curWeek(); save(); render(); toast('今週から数え直すよ');
   },
   catRestore: d => { delete catById(d.id).archived; save(); render(); },
   catMove: d => {

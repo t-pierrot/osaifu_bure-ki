@@ -1,6 +1,6 @@
 // オフラインでも開けるようにするためのファイル。
 // ネットにつながっていれば毎回最新の版を取りに行き、つながらないときだけ保存しておいた版を使う。
-const CACHE = 'osaifu-v11';
+const CACHE = 'osaifu-v12';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
