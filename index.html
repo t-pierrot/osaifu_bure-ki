@@ -407,7 +407,7 @@ function viewStats() {
     if (!v && (!c || c.archived)) continue;
     h += `<div style="margin:6px 0 12px"><div class="row"><span class="cat-name"><span class="dot" style="background:${catColor(id)}"></span>${esc(catLabel(id))}</span>
       <span class="num"><b class="${b && v > b ? 'neg' : ''}">${yen(v)}</b>${b ? ` <span class="sub">/ ${yen(b)}</span>` : ''}</span></div>
-      <div class="bar" style="position:relative"><i style="width:${v / maxv * 100}%;background:${b && v > b ? 'var(--danger)' : catColor(id)}"></i></div>
+      <div class="bar" style="position:relative"><i style="width:${b ? Math.min(100, v / b * 100) : v / maxv * 100}%;background:${b && v > b ? 'var(--danger)' : catColor(id)}"></i></div>
       ${b ? `<div class="sub">予算の${Math.round(v / b * 100)}%</div>` : ''}</div>`;
   }
   h += `</div>`;
@@ -825,7 +825,15 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#sheet').classList.contains('show')) render(); });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // 新しい版に切り替わったら、一度だけ読み込み直して最新の画面にする
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded) { reloaded = true; location.reload(); }
+  });
+}
 render();
 </script>
 </body>
